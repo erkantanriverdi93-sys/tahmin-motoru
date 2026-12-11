@@ -258,6 +258,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .slip h2{margin:0 0 6px;font-size:28px}
 .slip .x{min-height:36px;padding:0 10px}
 .stake{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}.evg{color:var(--neon)}.evm{color:var(--acc)}.evb{color:var(--bad)}
 .stake input{width:110px}
 </style>
 <div class="slip" id="slip" hidden role="dialog" aria-label="Kupon">
@@ -269,6 +270,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
       <div><b id="slipWin">–</b><span>Olası kazanç (€)</span></div>
       <div><b id="slipBal">–</b><span>Kalan bakiye (€)</span></div>
     </div>
+    <div class="sum sum2"><div><b id="slipP">–</b><span>Tutma ihtimali</span></div><div><b id="slipEV">–</b><span>Kupon değeri</span></div></div>
     <div class="stake"><label for="stakeIn">Tutar (€)</label><input id="stakeIn" type="number" inputmode="decimal" step="0.5" min="0.5"><button class="gold" id="slipGo">Kuponu onayla</button><button id="slipClear">Temizle</button></div>
     <div id="slipMsg" class="note"></div>
     
@@ -514,6 +516,14 @@ function kupSysHTML(A){
   </div>`;
 }
 
+/* Kapanış oranı (CLV): aldığın oran kapanıştan yüksekse piyasayı yendin */
+function clvHTML(A){
+  const xs=(A.gl||[]).slice(1).filter(r=>r[0]&&(S.wk==="all"||wkOf(r[0])===S.wk)).map(r=>({m:r[3],pz:r[4],o:num(r[7]),c:num(r[8]),d:r[0]})).filter(x=>x.o>1&&x.c>1);
+  if(!xs.length)return "";
+  const clv=xs.map(x=>x.o/x.c-1),beat=clv.filter(v=>v>0).length,avg=clv.reduce((a,v)=>a+v,0)/clv.length;
+  return `<div class="acard"><h3>Kapanış oranı</h3><div class="sum4"><div><b class="${avg>=0?"evg":"evb"}">${avg>=0?"+":""}${(avg*100).toLocaleString("tr-TR",{maximumFractionDigits:1})}%</b><span>ort. fark</span></div><div><b>${beat}/${xs.length}</b><span>kapanışı yendi</span></div></div>
+   ${xs.slice(-8).reverse().map((x,i)=>{const v=clv[xs.length-1-i];return `<div class="ks"><span class="${v>0?"evg":"evb"}">${v>0?"▲":"▼"}</span><span>${esc(x.m)}<small>${esc(LBL[x.pz]||x.pz)} @${esc(fmt(x.o))} → ${esc(fmt(x.c))}</small></span><i class="${v>0?"ok":"no"}">${v>=0?"+":""}${Math.round(v*100)}%</i></div>`}).join("")}</div>`;
+}
 function renderAnaliz(){
   const A=S.an;if(!A)return;const box=$("analiz");
   const rows=A.is.slice(1).filter(r=>r[0]&&COLS.includes(r[3])&&!isNaN(num(r[7])));
@@ -555,6 +565,7 @@ function renderAnaliz(){
   ${kupSysHTML(A)}
   <div class="acard"><h3>Seçimlerim</h3>${mine.map(x=>barRow(x[0],x[1],x[2])).join("")}</div>
   <div class="acard"><h3>Favorilerim</h3>${favs.map(x=>barRow(x[0],x[1],x[2])).join("")}</div>
+  ${clvHTML(A)}
   <div class="acard"><h3>Kuponların</h3><div class="kv"><span>Biten kupon</span><b>${kDone}</b><span>Kazanan</span><b>${kWon}</b><span>Yatırılan</span><b>${fmt(kStake)} €</b><span>Net</span><b class="${kNet>=0?"pos":"neg"}">${fmt(kNet)} €</b><span>Getiri</span><b>${kStake?(kNet>=0?"+":"")+Math.round(100*kNet/kStake)+"%":"–"}</b></div></div>
   <div class="acard"><h3>Biten maçlar</h3>${ml.map(x=>`<div class="fm"><div class="fh"><b>${esc(x.m)}</b><span>${esc(x.d.slice(0,5))} · İY ${esc(x.ht||"–")} · MS ${esc(x.ft||"–")}</span></div><div class="tags">${x.pk.length?x.pk.map(p=>`<span class="tag ${p.h?"hit":"miss"}">${p.h?"✓":"✗"} ${esc(LBL[p.c])}</span>`).join(""):""}</div></div>`).join("")}</div>`;
 }
@@ -918,6 +929,9 @@ function renderSlip(){
 }
 function updSlip(){
   const n=S.slip.length,o=slipOdds(),st=num($("stakeIn").value);
+  {const ps=S.slip.map(x=>num(x.tahmin)),ok=n&&ps.every(v=>v>0&&v<=1),P=ok?ps.reduce((a,v)=>a*v,1):NaN,ev=ok?P*o-1:NaN;
+   $("slipP").textContent=ok?pct(P):"–";$("slipEV").textContent=ok?(ev>=0?"+":"")+Math.round(ev*100)+"%":"–";
+   $("slipEV").className=isNaN(ev)?"":ev>=0.05?"evg":ev>=0?"evm":"evb";$("slipP").className=isNaN(P)?"":P>=0.5?"evg":P>=0.2?"evm":"evb"}
   $("slipOdds").textContent=n?fmt(o):"–";$("slipWin").textContent=n&&st>0?fmt(st*o):"–";$("slipBal").textContent=st>0?fmt(S.bal-st):fmt(S.bal);
   const w=[];let block=!n;
   if(!(st>0))block=true;

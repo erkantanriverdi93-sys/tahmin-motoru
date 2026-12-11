@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from .isimler import lig_esle, takim_esle
-from .konsey import Ayarlar, degerlendir
+from .konsey import Ayarlar, degerlendir, gunluk_dagit
 from .motor import Motor
 from .pazarlar import HAFTA_PAZARLAR
 
@@ -38,11 +38,14 @@ def _tarih(s: str) -> pd.Timestamp:
     return pd.to_datetime(s, dayfirst=True)
 
 
-def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar) -> tuple[pd.DataFrame, list]:
+def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
+                  zayif: set[str] | None = None) -> tuple[pd.DataFrame, list]:
     """fikstur: Tarih, Saat, Lig, Ev Sahibi, Deplasman (Sheet Hafta A–E).
-    Döner: (Hafta L–AN değerleri, konsey önerileri)."""
+    zayif: önerisi gizlenecek ligler (Sheet'teki lig adlarıyla).
+    Döner: (Hafta L–AN değerleri, konsey önerileri; maç başına en fazla 2)."""
     motorlar: dict = {}
     satirlar, oneriler = [], []
+    gunluk: dict = {}
     for r in fikstur.itertuples(index=False):
         tarih, saat, lig_ad, ev_ad, dep_ad = r[:5]
         satir = {k: "" for k in HAFTA_KOLON}
@@ -75,9 +78,13 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar) ->
         satir["S not"] = "S NB" if olas["Nabiz"] else "S az veri"
         satir["T not"] = "T ham" if olas["Kivilcim"] else "T az veri"
         satirlar.append(satir)
-        for o in degerlendir(olas, ayar):
-            oneriler.append({"tarih": tarih, "saat": saat, "lig": lig_ad, "ev": ev_ad, "dep": dep_ad,
-                             **asdict(o)})
+        if str(lig_ad) not in (zayif or set()):
+            gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar)
+    for tarih, gun in gunluk.items():
+        for (saat, lig_ad, ev_ad, dep_ad), liste in gunluk_dagit(gun).items():
+            for o in liste:
+                oneriler.append({"tarih": tarih, "saat": saat, "lig": lig_ad, "ev": ev_ad, "dep": dep_ad,
+                                 **asdict(o)})
     return pd.DataFrame(satirlar, columns=HAFTA_KOLON), oneriler
 
 

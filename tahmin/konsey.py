@@ -71,3 +71,89 @@ def en_iyi(oneriler: list[tuple], n: int = 5, model: str | None = None) -> list[
     """(mac, Oneri) listesinden eşiğe göre en güçlü n tanesi. model verilirse sadece onun uzmanlıkları."""
     secim = [x for x in oneriler if model is None or x[1].uzman == model]
     return sorted(secim, key=lambda x: (x[1].oy, x[1].fark / max(x[1].esik, 1e-6)), reverse=True)[:n]
+
+
+# --- Günlük dağıtım: maç başına en fazla 2 öneri ---------------------------
+
+MAKS_ONERI = 2
+
+
+def aile(pazar: str) -> str:
+    return "KG" if pazar.startswith("KG") else "IY" if pazar.startswith("IY") else "MS"
+
+
+def gunluk_dagit(gun: dict[str, list[Oneri]]) -> dict[str, list[Oneri]]:
+    """gun: {mac: öneriler} (aynı gün). Her maça en fazla 2 öneri, her aileden (KG/İY/MS) bir tane;
+    önce oy sayısı, sonra o gün o pazardaki sırası. Hiç önerisi kalmayan pazar için boş yeri olan
+    en uygun 2 maça eklenir; boş yer yoksa aynı aileden başka maçlarda da önerilen bir pazar onunla değişir."""
+    sira = {}
+    for p in {o.pazar for l in gun.values() for o in l}:
+        vals = sorted(o.olasilik for l in gun.values() for o in l if o.pazar == p)
+        for mac, l in gun.items():
+            for o in l:
+                if o.pazar == p:
+                    sira[(mac, p)] = sum(v <= o.olasilik for v in vals) / len(vals)
+    anahtar = lambda mac, o: (o.oy, sira[(mac, o.pazar)])
+
+    secim = {}
+    for mac, l in gun.items():
+        en = {}
+        for o in l:
+            a = aile(o.pazar)
+            if a not in en or anahtar(mac, o) > anahtar(mac, en[a]):
+                en[a] = o
+        secim[mac] = sorted(en.values(), key=lambda o: anahtar(mac, o), reverse=True)[:MAKS_ONERI]
+
+    def sayi(p):
+        return sum(any(o.pazar == p for o in s) for s in secim.values())
+
+    for p in sorted({o.pazar for l in gun.values() for o in l}):
+        if sayi(p):
+            continue
+        adaylar = []
+        for mac, l in gun.items():
+            o = next((x for x in l if x.pazar == p), None)
+            if o and len(secim[mac]) < MAKS_ONERI and all(aile(x.pazar) != aile(p) for x in secim[mac]):
+                adaylar.append((anahtar(mac, o), mac, o))
+        adaylar.sort(key=lambda x: x[0], reverse=True)
+        for _, mac, o in adaylar[:2]:
+            secim[mac].append(o)
+        if adaylar:
+            continue
+        degis = []
+        for mac, l in gun.items():
+            o = next((x for x in l if x.pazar == p), None)
+            eski = next((x for x in secim[mac] if aile(x.pazar) == aile(p)), None) if o else None
+            if o and eski:
+                degis.append((anahtar(mac, o), mac, o, eski))
+        degis.sort(key=lambda x: x[0], reverse=True)
+        yapilan = 0
+        for _, mac, o, eski in degis:
+            if yapilan >= 2:
+                break
+            if sayi(eski.pazar) <= 1:
+                continue
+            secim[mac][secim[mac].index(eski)] = o
+            yapilan += 1
+    return secim
+
+
+# --- Zayıf lig: önerisi gizlenir ----------------------------------------------
+
+LIG_MIN_MAC, LIG_MIN_ISABET = 50, 0.50
+LIG_MIN_ORANLI, LIG_MIN_GETIRI = 30, -0.05
+
+
+def zayif_ligler(sonuclar) -> set[str]:
+    """sonuclar: lig, y (1/0), oran (boş olabilir), secildi (en az bir sistem eşiği geçti) kolonlu tablo.
+    En az 50 seçimde isabet %50'nin altındaysa ya da en az 30 oranlı seçimde getiri −%5'ten kötüyse lig zayıftır."""
+    import numpy as np
+    out = set()
+    d = sonuclar[sonuclar.secildi.astype(bool)].dropna(subset=["y"])
+    for lig, g in d.groupby("lig"):
+        oranli = g[g.oran > 1]
+        getiri = (np.where(oranli.y == 1, oranli.oran, 0).sum() / len(oranli) - 1) if len(oranli) else 0
+        if (len(g) >= LIG_MIN_MAC and g.y.mean() < LIG_MIN_ISABET) or \
+           (len(oranli) >= LIG_MIN_ORANLI and getiri < LIG_MIN_GETIRI):
+            out.add(lig)
+    return out

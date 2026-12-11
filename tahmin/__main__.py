@@ -1,7 +1,7 @@
 """Komut satırı.
 
   python -m tahmin indir   --veri DATA
-  python -m tahmin hafta   --veri DATA --fikstur hafta.csv [--ayarlar ayar.json] --cikti cikti/
+  python -m tahmin hafta   --veri DATA --fikstur hafta.csv [--ayarlar ayar.json] [--isabet isabet.csv] --cikti cikti/
   python -m tahmin kalibre --tahminler sonuclar.csv [--ayarlar ayar.json] --cikti ayar.json
   python -m tahmin backtest --veri DATA --cikti bt/
 """
@@ -14,6 +14,7 @@ import pandas as pd
 
 from . import backtest as bt
 from .kalibrasyon import guncelle
+from .konsey import zayif_ligler
 from .sheet import ayar_oku, ayar_yaz, fikstur_oku, hafta_hesapla
 from .veri import hepsini_oku, indir
 
@@ -27,6 +28,7 @@ def main(argv=None):
     ap.add_argument("--fikstur", type=Path)
     ap.add_argument("--ayarlar", type=Path)
     ap.add_argument("--tahminler", type=Path)
+    ap.add_argument("--isabet", type=Path, help="Isabet CSV (lig,y,oran,secildi): zayıf ligleri gizler")
     ap.add_argument("--cikti", type=Path)
     ap.add_argument("--sezonlar", default=",".join(SEZONLAR))
     a = ap.parse_args(argv)
@@ -35,7 +37,8 @@ def main(argv=None):
         indir(a.veri, a.sezonlar.split(","))
     elif a.komut == "hafta":
         a.cikti.mkdir(parents=True, exist_ok=True)
-        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar))
+        zayif = zayif_ligler(pd.read_csv(a.isabet)) if a.isabet else set()
+        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif)
         tablo.to_csv(a.cikti / "hafta_L_AN.csv", index=False)
         (a.cikti / "oneriler.json").write_text(json.dumps(oneriler, ensure_ascii=False, indent=1))
         print(f"{len(tablo)} satir, {len(oneriler)} oneri -> {a.cikti}")

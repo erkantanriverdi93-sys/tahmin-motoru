@@ -200,3 +200,35 @@ def test_takim_esle_yanlis_eslemez():
 def test_lig_esle(ad, lig):
     from tahmin.isimler import lig_esle
     assert lig_esle(ad) == lig
+
+
+# --- günlük dağıtım ve zayıf lig ---------------------------------------------
+
+from tahmin.konsey import Oneri, aile, gunluk_dagit, zayif_ligler
+
+
+def _o(pazar, p, oy=1):
+    return Oneri(pazar, "Atlas", p, 0.5, oy, renk(oy), 1.0)
+
+
+def test_mac_basina_en_fazla_iki_ve_aile_basina_bir():
+    gun = {"A": [_o("KG Var", .7, 3), _o("MS 2.5 Ust", .8, 3), _o("MS 3.5 Ust", .5, 2), _o("IY 1.5 Ust", .5, 1)]}
+    s = gunluk_dagit(gun)["A"]
+    assert len(s) == 2 and len({aile(o.pazar) for o in s}) == 2
+    assert {o.pazar for o in s} == {"KG Var", "MS 2.5 Ust"}
+
+
+def test_onerisiz_kalan_pazar_bos_yere_eklenir():
+    gun = {"A": [_o("MS 2.5 Ust", .8, 3), _o("KG Var", .7, 3), _o("IY 1.5 Ust", .6, 1)],
+           "B": [_o("MS 2.5 Ust", .7, 2), _o("IY 1.5 Ust", .5, 1)]}
+    s = gunluk_dagit(gun)
+    assert any(o.pazar == "IY 1.5 Ust" for o in s["B"])  # A dolu, B'de yer var
+
+
+def test_zayif_lig():
+    import pandas as pd
+    kotu = pd.DataFrame({"lig": "X", "y": [1] * 20 + [0] * 40, "oran": float("nan"), "secildi": 1})
+    iyi = pd.DataFrame({"lig": "Y", "y": [1] * 40 + [0] * 20, "oran": float("nan"), "secildi": 1})
+    zararli = pd.DataFrame({"lig": "Z", "y": [1] * 20 + [0] * 20, "oran": 1.8, "secildi": 1})  # getiri −%10
+    az = pd.DataFrame({"lig": "W", "y": [0] * 10, "oran": float("nan"), "secildi": 1})
+    assert zayif_ligler(pd.concat([kotu, iyi, zararli, az])) == {"X", "Z"}

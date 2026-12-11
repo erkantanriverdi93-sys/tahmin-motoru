@@ -7,7 +7,7 @@ Atlas, Nabız ve Kıvılcım sistemlerinin test edilebilir Python hâli.
 | `tahmin/atlas.py` | Poisson + Dixon-Coles, zaman ağırlıklı lig verisi |
 | `tahmin/nabiz.py` | Son 8 maç formu, negatif binom, takımın ilk yarı payı |
 | `tahmin/kivilcim.py` | Ham gol ortalamaları (iç saha / dış saha) |
-| `tahmin/konsey.py` | Uzman eşiği, renk (3/3, 2/3, 1), tutar payı, EV < %5 ve "en az @x" |
+| `tahmin/konsey.py` | Uzman eşiği, renk (3/3, 2/3, 1), tutar payı, EV < %5 ve "en az @x", maç başına en fazla 2 öneri (KG/İY/MS'den birer), zayıf lig gizleme (≥50 seçimde isabet < %50 ya da ≥30 oranlı seçimde getiri < −%5) |
 | `tahmin/kalibrasyon.py` | Pazartesi güncellemesi: Brier ile uzman, kâr/isabet ile eşik (≥50 maç, ≥30 oranlı, ±0,02) |
 | `tahmin/sheet.py` | Sheet Hafta L–AN satırları, Model Ayarlari JSON'u, konsey önerileri |
 | `tahmin/isimler.py` | Sheet takım adları → football-data adları |

@@ -21,14 +21,17 @@ def gerceklesen(r) -> dict:
     return out
 
 
-def tahminler(df: pd.DataFrame, baslangic: str) -> pd.DataFrame:
+def tahminler(df: pd.DataFrame, baslangic, ayarlar: dict | None = None, bitis=None) -> pd.DataFrame:
     """Her maç-pazar için bir satır: üç modelin olasılığı, sonuç ve (varsa) oran."""
     satirlar = []
     df = df.copy()
     df["hafta"] = df.tarih.dt.to_period("W-SUN").dt.start_time
     for lig, ld in df.groupby("lig"):
-        for hafta, hd in ld[ld.tarih >= baslangic].groupby("hafta"):
-            motor = Motor().fit(ld, hafta)
+        sec = ld[ld.tarih >= baslangic]
+        if bitis is not None:
+            sec = sec[sec.tarih < bitis]
+        for hafta, hd in sec.groupby("hafta"):
+            motor = Motor((ayarlar or {}).get(lig)).fit(ld, hafta)
             for r in hd.itertuples():
                 t = motor.tahmin(r.ev, r.dep)
                 y = gerceklesen(r)

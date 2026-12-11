@@ -8,8 +8,11 @@ from .pazarlar import tamamla
 
 
 class Motor:
-    def __init__(self):
-        self.modeller = {"Atlas": Atlas(), "Nabiz": Nabiz(), "Kivilcim": Kivilcim()}
+    def __init__(self, ayar: dict | None = None):
+        """ayar: {"Atlas": {"xi": ..}, "Nabiz": {"son_n": ..}, "Kivilcim": {"gun": ..}} (lig bazında öğrenilir)."""
+        a = ayar or {}
+        self.modeller = {"Atlas": Atlas(**a.get("Atlas", {})), "Nabiz": Nabiz(**a.get("Nabiz", {})),
+                         "Kivilcim": Kivilcim(**a.get("Kivilcim", {}))}
 
     def fit(self, lig_gecmisi: pd.DataFrame, tarih: pd.Timestamp) -> "Motor":
         for m in self.modeller.values():

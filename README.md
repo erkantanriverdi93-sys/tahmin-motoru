@@ -11,6 +11,8 @@ Atlas, Nabız ve Kıvılcım sistemlerinin test edilebilir Python hâli.
 | `tahmin/kalibrasyon.py` | Pazartesi güncellemesi: Brier ile uzman, kâr/isabet ile eşik (≥50 maç, ≥30 oranlı, ±0,02) |
 | `tahmin/sheet.py` | Sheet Hafta L–AN satırları, Model Ayarlari JSON'u, konsey önerileri |
 | `tahmin/isimler.py` | Sheet takım adları → football-data adları |
+| `tahmin/ogrenme.py` | Kendini yenileme: hata raporu (sistem × pazar × lig sapması, fazla eminlik), lojistik düzeltme (lig kaymasıyla) |
+| `tahmin/ayar_arama.py` | Her sistem lig bazında kendi ayarını seçer (Atlas zaman sönümü, Nabız son N maç, Kıvılcım gün penceresi) |
 | `tahmin/backtest.py` | Haftalık yeniden eğitimle ileriye dönük test |
 
 Veri: football-data.co.uk (11 lig; ŞL/AL/KL bu kaynakta yok).
@@ -29,3 +31,15 @@ Maç Bülteni artifact'ının kaynağı. Sheet'i okur/yazar, oran ekran görünt
 Değişiklik önce burada yapılır, sonra artifact'a yayınlanır.
 `tests/test_uygulama.py` uygulamanın eşik, uzman, EV (%5) ve tutar paylarının
 motorla aynı olduğunu ve Hafta sütunlarını doğru yerden okuduğunu kontrol eder.
+
+## Kendini yenileme
+
+`python -m tahmin ogren --veri data/ --cikti ogrenme.json` her çalıştırmada (~30 sn):
+1. Her lig için sistem ayarlarını son 26 haftada en düşük Brier'e göre seçer.
+2. Son 52 haftayı bu ayarlarla ileriye dönük tahmin eder, sonuçlarla karşılaştırır.
+3. Nerede yanıldığını raporlar (`ogrenme.hata.csv`, kısa özet ekrana).
+4. Hatalardan düzeltme öğrenir; `hafta --ogrenme ogrenme.json` tahminlere uygular.
+
+Backtest (Ağu 2025 – Ara 2026, 8 haftada bir yenileme, 43.317 maç-pazar):
+Brier her sistem ve pazarda iyileşti (%0–2,1); yeşil isabet %44,5 → %52,3,
+İY 1.5 %40,8 → %46,5, MS 3.5 %41,0 → %45,5, MS 4.5 %21,4 → %28,3 (daha az ama daha isabetli seçim).

@@ -3,6 +3,7 @@
   python -m tahmin indir   --veri DATA
   python -m tahmin hafta   --veri DATA --fikstur hafta.csv [--ayarlar ayar.json] [--isabet isabet.csv] --cikti cikti/
   python -m tahmin kalibre --tahminler sonuclar.csv [--ayarlar ayar.json] --cikti ayar.json
+  python -m tahmin ogren   --veri DATA --cikti ogrenme.json   (kendini yenileme; ~2 dk)
   python -m tahmin backtest --veri DATA --cikti bt/
 """
 import argparse
@@ -15,6 +16,8 @@ import pandas as pd
 from . import backtest as bt
 from .kalibrasyon import guncelle
 from .konsey import zayif_ligler
+from .ogrenme import kaydet, ogren
+from .ogrenme import yukle as ogrenme_yukle
 from .sheet import ayar_oku, ayar_yaz, fikstur_oku, hafta_hesapla
 from .veri import hepsini_oku, indir
 
@@ -23,11 +26,12 @@ SEZONLAR = ["2324", "2425", "2526", "2627"]
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tahmin")
-    ap.add_argument("komut", choices=["indir", "hafta", "kalibre", "backtest"])
+    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest"])
     ap.add_argument("--veri", type=Path)
     ap.add_argument("--fikstur", type=Path)
     ap.add_argument("--ayarlar", type=Path)
     ap.add_argument("--tahminler", type=Path)
+    ap.add_argument("--ogrenme", type=Path, help="ogren komutunun çıktısı (ogrenme.json)")
     ap.add_argument("--isabet", type=Path, help="Isabet CSV (lig,y,oran,secildi): zayıf ligleri gizler")
     ap.add_argument("--cikti", type=Path)
     ap.add_argument("--sezonlar", default=",".join(SEZONLAR))
@@ -38,10 +42,16 @@ def main(argv=None):
     elif a.komut == "hafta":
         a.cikti.mkdir(parents=True, exist_ok=True)
         zayif = zayif_ligler(pd.read_csv(a.isabet)) if a.isabet else set()
-        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif)
+        og = ogrenme_yukle(a.ogrenme) if a.ogrenme and a.ogrenme.exists() else None
+        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif, og)
         tablo.to_csv(a.cikti / "hafta_L_AN.csv", index=False)
         (a.cikti / "oneriler.json").write_text(json.dumps(oneriler, ensure_ascii=False, indent=1))
         print(f"{len(tablo)} satir, {len(oneriler)} oneri -> {a.cikti}")
+    elif a.komut == "ogren":
+        o = ogren(hepsini_oku(a.veri), pd.Timestamp.today().normalize())
+        kaydet(o, a.cikti)
+        o["rapor"].round(4).to_csv(a.cikti.with_suffix(".hata.csv"), index=False)
+        print("\n".join(o["ozet"]))
     elif a.komut == "kalibre":
         sonuc = pd.read_csv(a.tahminler)
         yeni, log = guncelle(sonuc, ayar_oku(a.ayarlar))

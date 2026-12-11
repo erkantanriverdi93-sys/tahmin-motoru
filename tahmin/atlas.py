@@ -25,6 +25,9 @@ def _tau(x, y, lam, mu, rho):
 class Atlas:
     ad = "Atlas"
 
+    def __init__(self, xi: float = XI):
+        self.xi = xi
+
     def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Atlas":
         g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=730))]
         sayi = pd.concat([g.ev, g.dep]).value_counts()
@@ -39,7 +42,7 @@ class Atlas:
         a = g.dep.map(idx).to_numpy()
         x = g.evg.to_numpy(float)
         y = g.depg.to_numpy(float)
-        w = np.exp(-XI * (tarih - g.tarih).dt.days.to_numpy(float))
+        w = np.exp(-self.xi * (tarih - g.tarih).dt.days.to_numpy(float))
 
         def nll(p):
             att, dfn, home = p[:n], p[n:2 * n], p[2 * n]

@@ -39,9 +39,10 @@ def _tarih(s: str) -> pd.Timestamp:
 
 
 def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
-                  zayif: set[str] | None = None) -> tuple[pd.DataFrame, list]:
+                  zayif: set[str] | None = None, ogrenme: dict | None = None) -> tuple[pd.DataFrame, list]:
     """fikstur: Tarih, Saat, Lig, Ev Sahibi, Deplasman (Sheet Hafta A–E).
     zayif: önerisi gizlenecek ligler (Sheet'teki lig adlarıyla).
+    ogrenme: ogrenme.ogren/yukle çıktısı; lig bazında sistem ayarları ve hata düzeltmesi uygulanır.
     Döner: (Hafta L–AN değerleri, konsey önerileri; maç başına en fazla 2)."""
     motorlar: dict = {}
     satirlar, oneriler = [], []
@@ -64,9 +65,16 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
         gun = _tarih(tarih).normalize()
         anahtar = (lig, gun)
         if anahtar not in motorlar:
-            motorlar[anahtar] = Motor().fit(lg, gun)
+            motorlar[anahtar] = Motor(((ogrenme or {}).get("ayarlar") or {}).get(lig)).fit(lg, gun)
         motor = motorlar[anahtar]
         olas = motor.tahmin(ev, dep)
+        if ogrenme:
+            d = ogrenme["duzeltici"]
+            for m, o in olas.items():
+                if o:
+                    for p in HAFTA_PAZARLAR:
+                        o[p] = d.uygula(m, p, lig, o[p])
+                    o["KG Yok"] = 1 - o["KG Var"]
         xg = motor.modeller["Atlas"].lambdalar(ev, dep)
         if xg:
             satir["Beklenen gol"] = round(sum(xg), 2)

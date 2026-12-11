@@ -10,8 +10,11 @@ MIN_MAC = 4
 class Kivilcim:
     ad = "Kivilcim"
 
+    def __init__(self, gun: int = 300):
+        self.gun = gun
+
     def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Kivilcim":
-        g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=300))]
+        g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=self.gun))]
         self.hazir = len(g) >= 30
         if not self.hazir:
             return self

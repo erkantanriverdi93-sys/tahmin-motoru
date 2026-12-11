@@ -12,6 +12,9 @@ IY_ONCUL = 8  # İY payını lig ortalamasına çeken öncül ağırlık (gol)
 class Nabiz:
     ad = "Nabiz"
 
+    def __init__(self, son_n: int = SON_N):
+        self.son_n = son_n
+
     def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Nabiz":
         g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=400))]
         self.hazir = len(g) >= 30
@@ -22,7 +25,7 @@ class Nabiz:
         dp = pd.DataFrame({"takim": g.dep, "tarih": g.tarih, "atti": g.depg, "yedi": g.evg,
                            "iy": g.eviy + g.depiy, "top": g.evg + g.depg})
         uzun = pd.concat([ev, dp]).sort_values("tarih")
-        son = uzun.groupby("takim").tail(SON_N)
+        son = uzun.groupby("takim").tail(self.son_n)
         self.form = son.groupby("takim").agg(atti=("atti", "mean"), yedi=("yedi", "mean"),
                                              iy=("iy", "sum"), top=("top", "sum"),
                                              n=("atti", "size"))
@@ -39,7 +42,7 @@ class Nabiz:
         if not self.hazir or ev not in self.form.index or dep not in self.form.index:
             return None
         fe, fd = self.form.loc[ev], self.form.loc[dep]
-        if fe.n < MIN_MAC or fd.n < MIN_MAC:
+        if fe.n < min(MIN_MAC, self.son_n) or fd.n < min(MIN_MAC, self.son_n):
             return None
         lam = (fe.atti + fd.yedi) / 2 * self.ev_carpan
         mu = (fd.atti + fe.yedi) / 2 / self.ev_carpan

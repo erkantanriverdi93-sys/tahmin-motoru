@@ -40,6 +40,8 @@ def csv_oku(yol: Path) -> pd.DataFrame:
     out["ust25_oran"] = _oran(df, ["Avg>2.5", "BbAv>2.5", "B365>2.5"])
     out["alt25_oran"] = _oran(df, ["Avg<2.5", "BbAv<2.5", "B365<2.5"])
     out["ust25_kapanis"] = _oran(df, ["AvgC>2.5", "B365C>2.5"])
+    out["evxg"] = _oran(df, ["HxG"])
+    out["depxg"] = _oran(df, ["AxG"])
     for c in ("evg", "depg", "eviy", "depiy"):
         out[c] = pd.to_numeric(out[c], errors="coerce")
     return out.dropna(subset=["evg", "depg"])
@@ -49,3 +51,25 @@ def hepsini_oku(klasor: Path) -> pd.DataFrame:
     parcalar = [csv_oku(p) for p in sorted(Path(klasor).glob("*.csv")) if p.stat().st_size > 0]
     df = pd.concat(parcalar, ignore_index=True)
     return df.sort_values(["tarih", "lig", "ev"]).reset_index(drop=True)
+
+
+FIKSTUR_URL = "https://www.football-data.co.uk/fixtures.csv"
+
+
+def fikstur_oranlari(yol: Path | None = None) -> dict:
+    """Önümüzdeki maçların piyasa oranları: {(tarih 'gg.aa.yyyy', ev, dep): (üst2.5, alt2.5)}.
+    yol yoksa football-data.co.uk/fixtures.csv indirilir."""
+    import io
+    import urllib.request
+    if yol and Path(yol).exists():
+        ham = Path(yol).read_bytes()
+    else:
+        with urllib.request.urlopen(FIKSTUR_URL) as r:
+            ham = r.read()
+    df = pd.read_csv(io.BytesIO(ham), encoding="utf-8-sig", on_bad_lines="skip")
+    out = {}
+    ust, alt = _oran(df, ["Avg>2.5", "B365>2.5"]), _oran(df, ["Avg<2.5", "B365<2.5"])
+    tarih = pd.to_datetime(df["Date"], dayfirst=True, format="mixed")
+    for t, e, d, u, a in zip(tarih, df.HomeTeam, df.AwayTeam, ust, alt):
+        out[(t.strftime("%d.%m.%Y"), e, d)] = (u, a)
+    return out

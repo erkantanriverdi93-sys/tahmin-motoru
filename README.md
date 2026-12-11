@@ -13,6 +13,7 @@ Atlas, Nabız ve Kıvılcım sistemlerinin test edilebilir Python hâli.
 | `tahmin/isimler.py` | Sheet takım adları → football-data adları |
 | `tahmin/ogrenme.py` | Kendini yenileme: hata raporu (sistem × pazar × lig sapması, fazla eminlik), lojistik düzeltme (lig kaymasıyla) |
 | `tahmin/ayar_arama.py` | Her sistem lig bazında kendi ayarını seçer (Atlas zaman sönümü, Nabız son N maç, Kıvılcım gün penceresi) |
+| `tahmin/piyasa.py` | Piyasa görüşü: MS 2.5 oranından beklenen toplam gol; sistemler %70 ağırlıkla buna çekilir (oranlar football-data fixtures.csv'den otomatik) |
 | `tahmin/backtest.py` | Haftalık yeniden eğitimle ileriye dönük test |
 
 Veri: football-data.co.uk (11 lig; ŞL/AL/KL bu kaynakta yok).
@@ -43,3 +44,11 @@ motorla aynı olduğunu ve Hafta sütunlarını doğru yerden okuduğunu kontrol
 Backtest (Ağu 2025 – Ara 2026, 8 haftada bir yenileme, 43.317 maç-pazar):
 Brier her sistem ve pazarda iyileşti (%0–2,1); yeşil isabet %44,5 → %52,3,
 İY 1.5 %40,8 → %46,5, MS 3.5 %41,0 → %45,5, MS 4.5 %21,4 → %28,3 (daha az ama daha isabetli seçim).
+
+## xG ve piyasa (Aralık 2026)
+
+- Atlas ve Nabız hedefte gol yerine %70 xG + %30 gol kullanır (xG yoksa gol). Eyl–Ara 2026: Brier %1,2–1,5 iyi.
+- Piyasa: Ağu 2025 – Ara 2026, 4.823 maç, ağırlık 0,7 tüm pazarlarda Brier'i iyileştirdi (MS 2.5'te ~%2,7–3).
+- Hepsi birlikte + kendini yenileme (Ağu 2025 – Ara 2026): MS 2.5 %61,9 → %64,5, MS 3.5 %41,0 → %47,1,
+  KG Var %58,5 → %60,4, İY 1.5 %40,8 → %46,2, MS 4.5 %21,4 → %25,3; Brier her pazarda en iyi seviyede.
+- Not: piyasaya yaklaştıkça "EV ≥ %5" fırsatları azalır; bu beklenen bir durumdur.

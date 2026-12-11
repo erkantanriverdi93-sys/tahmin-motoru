@@ -19,7 +19,7 @@ from .konsey import zayif_ligler
 from .ogrenme import kaydet, ogren
 from .ogrenme import yukle as ogrenme_yukle
 from .sheet import ayar_oku, ayar_yaz, fikstur_oku, hafta_hesapla
-from .veri import hepsini_oku, indir
+from .veri import fikstur_oranlari, hepsini_oku, indir
 
 SEZONLAR = ["2324", "2425", "2526", "2627"]
 
@@ -43,7 +43,12 @@ def main(argv=None):
         a.cikti.mkdir(parents=True, exist_ok=True)
         zayif = zayif_ligler(pd.read_csv(a.isabet)) if a.isabet else set()
         og = ogrenme_yukle(a.ogrenme) if a.ogrenme and a.ogrenme.exists() else None
-        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif, og)
+        try:
+            oranlar = fikstur_oranlari()
+        except Exception as e:  # ağ yoksa piyasasız devam
+            print("piyasa oranlari alinamadi:", e)
+            oranlar = {}
+        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif, og, oranlar)
         tablo.to_csv(a.cikti / "hafta_L_AN.csv", index=False)
         (a.cikti / "oneriler.json").write_text(json.dumps(oneriler, ensure_ascii=False, indent=1))
         print(f"{len(tablo)} satir, {len(oneriler)} oneri -> {a.cikti}")

@@ -12,17 +12,25 @@ IY_ONCUL = 8  # İY payını lig ortalamasına çeken öncül ağırlık (gol)
 class Nabiz:
     ad = "Nabiz"
 
-    def __init__(self, son_n: int = SON_N):
+    def __init__(self, son_n: int = SON_N, xg: float = 0.7):
         self.son_n = son_n
+        self.xg = xg
 
     def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Nabiz":
         g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=400))]
         self.hazir = len(g) >= 30
         if not self.hazir:
             return self
-        ev = pd.DataFrame({"takim": g.ev, "tarih": g.tarih, "atti": g.evg, "yedi": g.depg,
+        def k(gol, xg):
+            if not self.xg or xg.name not in g:
+                return gol
+            return gol.where(xg.isna(), (1 - self.xg) * gol + self.xg * xg)
+
+        exg = g.evxg if "evxg" in g else pd.Series(np.nan, index=g.index, name="evxg")
+        dxg = g.depxg if "depxg" in g else pd.Series(np.nan, index=g.index, name="depxg")
+        ev = pd.DataFrame({"takim": g.ev, "tarih": g.tarih, "atti": k(g.evg, exg), "yedi": k(g.depg, dxg),
                            "iy": g.eviy + g.depiy, "top": g.evg + g.depg})
-        dp = pd.DataFrame({"takim": g.dep, "tarih": g.tarih, "atti": g.depg, "yedi": g.evg,
+        dp = pd.DataFrame({"takim": g.dep, "tarih": g.tarih, "atti": k(g.depg, dxg), "yedi": k(g.evg, exg),
                            "iy": g.eviy + g.depiy, "top": g.evg + g.depg})
         uzun = pd.concat([ev, dp]).sort_values("tarih")
         son = uzun.groupby("takim").tail(self.son_n)
@@ -38,7 +46,7 @@ class Nabiz:
         self.lig_iy_pay = float((gi.eviy + gi.depiy).sum() / max((gi.evg + gi.depg).sum(), 1))
         return self
 
-    def tahmin(self, ev: str, dep: str) -> dict | None:
+    def tahmin(self, ev: str, dep: str, carpan: float = 1.0) -> dict | None:
         if not self.hazir or ev not in self.form.index or dep not in self.form.index:
             return None
         fe, fd = self.form.loc[ev], self.form.loc[dep]
@@ -46,6 +54,7 @@ class Nabiz:
             return None
         lam = (fe.atti + fd.yedi) / 2 * self.ev_carpan
         mu = (fd.atti + fe.yedi) / 2 / self.ev_carpan
+        lam, mu = lam * carpan, mu * carpan
         ort = lam + mu
         out = {f"MS {k}.5 Ust": ust_olasilik_nb(ort, self.r, k + 0.5) for k in (2, 3, 4, 5, 6)}
         out["KG Var"] = float((1 - np.exp(-lam)) * (1 - np.exp(-mu)))

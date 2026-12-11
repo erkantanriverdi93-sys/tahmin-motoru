@@ -19,9 +19,13 @@ class Motor:
             m.fit(lig_gecmisi, tarih)
         return self
 
-    def tahmin(self, ev: str, dep: str) -> dict:
+    def tahmin(self, ev: str, dep: str, p_piyasa: float | None = None, w: float | None = None) -> dict:
+        """p_piyasa: marjı çıkarılmış MS 2.5 Üst olasılığı (varsa sistemler piyasaya doğru çekilir)."""
+        from .piyasa import AGIRLIK, carpan
         out = {}
         for ad, m in self.modeller.items():
             t = m.tahmin(ev, dep)
+            if t and p_piyasa is not None:
+                t = m.tahmin(ev, dep, carpan(sum(t["_xg"]), p_piyasa, AGIRLIK if w is None else w))
             out[ad] = tamamla({k: v for k, v in t.items() if not k.startswith("_")}) if t else None
         return out

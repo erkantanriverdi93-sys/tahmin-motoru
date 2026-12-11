@@ -232,3 +232,35 @@ def test_zayif_lig():
     zararli = pd.DataFrame({"lig": "Z", "y": [1] * 20 + [0] * 20, "oran": 1.8, "secildi": 1})  # getiri −%10
     az = pd.DataFrame({"lig": "W", "y": [0] * 10, "oran": float("nan"), "secildi": 1})
     assert zayif_ligler(pd.concat([kotu, iyi, zararli, az])) == {"X", "Z"}
+
+
+# --- piyasa ----------------------------------------------------------------
+
+from tahmin.piyasa import carpan, piyasa_lambda, piyasa_olasiligi
+
+
+def test_piyasa_olasiligi_marji_cikarir():
+    p = piyasa_olasiligi(1.80, 2.00)
+    assert p == pytest.approx((1 / 1.8) / (1 / 1.8 + 1 / 2.0))
+    assert piyasa_olasiligi(float("nan"), 2.0) is None
+
+
+def test_piyasa_lambda_ters_cevirir():
+    lam = piyasa_lambda(0.55)
+    assert ust_olasilik_poisson(lam, 2.5) == pytest.approx(0.55, abs=1e-6)
+
+
+def test_piyasaya_dogru_ceker(lig):
+    m = Motor().fit(lig, SON)
+    ham = m.tahmin("T0", "T9")["Atlas"]["MS 2.5 Ust"]
+    yuksek = m.tahmin("T0", "T9", p_piyasa=0.85)["Atlas"]["MS 2.5 Ust"]
+    dusuk = m.tahmin("T0", "T9", p_piyasa=0.30)["Atlas"]["MS 2.5 Ust"]
+    assert dusuk < ham < yuksek
+    assert carpan(3.0, None) == 1.0
+
+
+def test_xg_varsa_kullanir(lig):
+    xgli = lig.assign(evxg=lig.evg * 0 + 3.0, depxg=lig.depg * 0 + 3.0)  # herkes 3 xG
+    a0 = Atlas(xg=0).fit(xgli, SON).lambdalar("T0", "T9")
+    a1 = Atlas(xg=1).fit(xgli, SON).lambdalar("T0", "T9")
+    assert sum(a1) > sum(a0)

@@ -6,6 +6,7 @@ import pandas as pd
 from .kalibrasyon import guncelle
 from .konsey import Ayarlar, EV_ESIK, degerlendir
 from .motor import Motor
+from .piyasa import piyasa_olasiligi
 from .pazarlar import MODELLER, PAZARLAR
 
 
@@ -21,7 +22,7 @@ def gerceklesen(r) -> dict:
     return out
 
 
-def tahminler(df: pd.DataFrame, baslangic, ayarlar: dict | None = None, bitis=None) -> pd.DataFrame:
+def tahminler(df: pd.DataFrame, baslangic, ayarlar: dict | None = None, bitis=None, piyasa: bool = True) -> pd.DataFrame:
     """Her maç-pazar için bir satır: üç modelin olasılığı, sonuç ve (varsa) oran."""
     satirlar = []
     df = df.copy()
@@ -33,7 +34,7 @@ def tahminler(df: pd.DataFrame, baslangic, ayarlar: dict | None = None, bitis=No
         for hafta, hd in sec.groupby("hafta"):
             motor = Motor((ayarlar or {}).get(lig)).fit(ld, hafta)
             for r in hd.itertuples():
-                t = motor.tahmin(r.ev, r.dep)
+                t = motor.tahmin(r.ev, r.dep, piyasa_olasiligi(r.ust25_oran, r.alt25_oran) if piyasa else None)
                 y = gerceklesen(r)
                 for p in PAZARLAR:
                     satirlar.append({

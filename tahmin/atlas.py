@@ -25,8 +25,10 @@ def _tau(x, y, lam, mu, rho):
 class Atlas:
     ad = "Atlas"
 
-    def __init__(self, xi: float = XI):
+    def __init__(self, xi: float = XI, xg: float = 0.7):
+        """xg: hedefte gol yerine xG payı (0 = sadece gol). xG yoksa gol kullanılır."""
         self.xi = xi
+        self.xg = xg
 
     def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Atlas":
         g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=730))]
@@ -40,8 +42,15 @@ class Atlas:
             return self
         h = g.ev.map(idx).to_numpy()
         a = g.dep.map(idx).to_numpy()
-        x = g.evg.to_numpy(float)
-        y = g.depg.to_numpy(float)
+        x0 = g.evg.to_numpy(float)
+        y0 = g.depg.to_numpy(float)
+        if self.xg and "evxg" in g:
+            ex = g.evxg.to_numpy(float)
+            dx = g.depxg.to_numpy(float)
+            x = np.where(np.isnan(ex), x0, (1 - self.xg) * x0 + self.xg * np.nan_to_num(ex))
+            y = np.where(np.isnan(dx), y0, (1 - self.xg) * y0 + self.xg * np.nan_to_num(dx))
+        else:
+            x, y = x0, y0
         w = np.exp(-self.xi * (tarih - g.tarih).dt.days.to_numpy(float))
 
         def nll(p):
@@ -70,7 +79,7 @@ class Atlas:
         mu = np.exp((p[:n] - p[:n].mean())[a] + p[n:2 * n][h])
 
         def rho_nll(rho):
-            t = _tau(x, y, lam, mu, rho)
+            t = _tau(x0, y0, lam, mu, rho)
             return -np.sum(w * np.log(np.clip(t, 1e-9, None)))
 
         self.rho = minimize_scalar(rho_nll, bounds=(-0.2, 0.2), method="bounded").x
@@ -86,11 +95,11 @@ class Atlas:
         mu = np.exp(self.att[dep] + self.dfn[ev])
         return float(lam), float(mu)
 
-    def tahmin(self, ev: str, dep: str) -> dict | None:
+    def tahmin(self, ev: str, dep: str, carpan: float = 1.0) -> dict | None:
         l = self.lambdalar(ev, dep)
         if l is None:
             return None
-        lam, mu = l
+        lam, mu = l[0] * carpan, l[1] * carpan
         m = np.outer(poisson_vektor(lam), poisson_vektor(mu))
         m[0, 0] *= 1 - lam * mu * self.rho
         m[0, 1] *= 1 + lam * self.rho

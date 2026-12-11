@@ -24,7 +24,7 @@ class Kivilcim:
         self.iy_pay = float((gi.eviy + gi.depiy).sum() / max((gi.evg + gi.depg).sum(), 1))
         return self
 
-    def tahmin(self, ev: str, dep: str) -> dict | None:
+    def tahmin(self, ev: str, dep: str, carpan: float = 1.0) -> dict | None:
         if not self.hazir or ev not in self.ic.index or dep not in self.dis.index:
             return None
         e, d = self.ic.loc[ev], self.dis.loc[dep]
@@ -32,6 +32,7 @@ class Kivilcim:
             return None
         lam = (e.atti + d.yedi) / 2
         mu = (d.atti + e.yedi) / 2
+        lam, mu = lam * carpan, mu * carpan
         out = {f"MS {k}.5 Ust": ust_olasilik_poisson(lam + mu, k + 0.5) for k in (2, 3, 4, 5, 6)}
         out["KG Var"] = float((1 - np.exp(-lam)) * (1 - np.exp(-mu)))
         iy = (lam + mu) * self.iy_pay

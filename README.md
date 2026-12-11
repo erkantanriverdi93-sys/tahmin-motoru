@@ -22,3 +22,10 @@ python -m tahmin hafta --veri data/ --fikstur hafta.csv --ayarlar ayar.json --ci
 python -m tahmin backtest --veri data/ --cikti bt/
 pytest
 ```
+
+## Uygulama (`app/index.html`)
+
+Maç Bülteni artifact'ının kaynağı. Sheet'i okur/yazar, oran ekran görüntüsünü okur.
+Değişiklik önce burada yapılır, sonra artifact'a yayınlanır.
+`tests/test_uygulama.py` uygulamanın eşik, uzman, EV (%5) ve tutar paylarının
+motorla aynı olduğunu ve Hafta sütunlarını doğru yerden okuduğunu kontrol eder.

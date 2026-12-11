@@ -5,6 +5,7 @@
   python -m tahmin kalibre --tahminler sonuclar.csv [--ayarlar ayar.json] --cikti ayar.json
   python -m tahmin ogren   --veri DATA --cikti ogrenme.json   (kendini yenileme; ~2 dk)
   python -m tahmin backtest --veri DATA --cikti bt/
+  python -m tahmin rapor   --tahminler isabet.csv [--ayarlar ayar.json]   (en çok yanılınan 3 durum)
 """
 import argparse
 import json
@@ -26,7 +27,7 @@ SEZONLAR = ["2324", "2425", "2526", "2627"]
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tahmin")
-    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest"])
+    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest", "rapor"])
     ap.add_argument("--veri", type=Path)
     ap.add_argument("--fikstur", type=Path)
     ap.add_argument("--ayarlar", type=Path)
@@ -63,6 +64,10 @@ def main(argv=None):
         ayar_yaz(yeni, a.cikti)
         for d in log:
             print(json.dumps(asdict(d), ensure_ascii=False))
+    elif a.komut == "rapor":
+        from .rapor import neden_tutmadi
+        satirlar = neden_tutmadi(pd.read_csv(a.tahminler), ayar_oku(a.ayarlar))
+        print("\n".join(satirlar) if satirlar else "belirgin hata yok")
     elif a.komut == "backtest":
         a.cikti.mkdir(parents=True, exist_ok=True)
         t = bt.tahminler(hepsini_oku(a.veri), "2024-07-01")

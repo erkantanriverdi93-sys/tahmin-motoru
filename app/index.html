@@ -258,7 +258,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .slip h2{margin:0 0 6px;font-size:28px}
 .slip .x{min-height:36px;padding:0 10px}
 .stake{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.sum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}.evg{color:var(--neon)}.evm{color:var(--acc)}.evb{color:var(--bad)}
+.kl{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}.kl i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.sum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}.evg{color:var(--neon)}.evm{color:var(--acc)}.evb{color:var(--bad)}
 .stake input{width:110px}
 </style>
 <div class="slip" id="slip" hidden role="dialog" aria-label="Kupon">
@@ -1024,22 +1024,35 @@ $("coupons").addEventListener("click",async e=>{
   }catch(err){b.disabled=false;st.textContent="Kaydedilemedi: "+errText(err)}
 });
 
-/* ---------- Özet ---------- */
-function renderOzet(oz){
-  const v=r=>oz[r-1]?oz[r-1][1]:"–";
-  const items=[["Başlangıç kasası (€)",v(2)],["Bakiye (€)",v(18)],["Açık kuponlarda (€)",v(21)],["Net kâr/zarar (€)",v(13)],["ROI",v(14)],["Sonuçlanan seçim",v(9)],["Seçim tutma oranı",v(11)],["Ortalama CLV",v(15)],["Tek bahis tutarı (€)",v(19)],["Durum",v(22)]];
-  $("ozet").innerHTML=`<div class="card">${items.map(([a,b])=>`<div class="top" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(a)}</span><span class="num" style="font-size:22px">${esc(b)}</span></div>`).join("")}
-  
-  <p><a href="https://docs.google.com/spreadsheets/d/${SID}/edit" style="color:inherit">Bahis Gunlugu'nu aç</a></p></div>`;
+/* ---------- Kasa eğrisi ---------- */
+const nAm=v=>num(String(v??"").includes(".")?String(v).replace(/,/g,""):v);
+function kasaHTML(oz,kp,gl){
+  const bas=nAm(oz&&oz[1]?oz[1][1]:200)||200,sys={};
+  for(const g of (gl||[]).slice(1)){const id=g[18],m=/^\[([^\]]+)\]/.exec(g[15]||"");if(!id||!m)continue;(sys[id]=sys[id]||new Set()).add(m[1])}
+  const ks=(kp||[]).slice(1).filter(r=>["Kazandi","Kaybetti","Iade"].includes(r[10])&&!isNaN(nAm(r[12]))).sort((a,b)=>(toDate(a[1])-toDate(b[1]))||String(a[0]).localeCompare(String(b[0])));
+  if(ks.length<2)return "";
+  const SR=[["Toplam","#ececec",null],["Atlas","#5b95e8","Atlas"],["Nabız","#e0626e","Nabız"],["Kıvılcım","#b58e2a","Kıvılcım"]];
+  const tek=(r,k)=>{const s=sys[r[0]];return s&&s.size===1&&s.has(k)};
+  const ser=SR.map(([ad,c,k])=>{let v=bas;const pts=[[0,bas]];ks.forEach((r,i)=>{if(!k||tek(r,k))v+=nAm(r[12]);pts.push([i+1,v])});return {ad,c,pts,on:!k||ks.some(r=>tek(r,k))}}).filter(x=>x.on);
+  const W=640,H=220,L=40,R=96,T=12,B=24,all=ser.flatMap(x=>x.pts.map(p=>p[1]));let lo=Math.min(...all,bas),hi=Math.max(...all,bas);if(hi-lo<1){hi+=1;lo-=1}
+  const X=i=>L+(W-L-R)*i/ks.length,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo)),f=v=>Math.round(v);
+  const ends=ser.map(x=>({x,y:Y(x.pts.at(-1)[1])})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<13)ends[i].y=ends[i-1].y+13;
+  return `<div class="acard"><h3>Kasa</h3><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Kasa">
+  <line x1="${L}" x2="${W-R}" y1="${Y(bas)}" y2="${Y(bas)}" stroke="#3a3b41" stroke-dasharray="3 3"/>
+  <text x="${L-6}" y="${Y(hi)+4}" text-anchor="end" fill="#8d8f94" font-size="11">${f(hi)}</text><text x="${L-6}" y="${Y(lo)+4}" text-anchor="end" fill="#8d8f94" font-size="11">${f(lo)}</text>
+  <text x="${L}" y="${H-6}" fill="#8d8f94" font-size="11">${esc(String(ks[0][1]).slice(0,5))}</text><text x="${W-R}" y="${H-6}" text-anchor="end" fill="#8d8f94" font-size="11">${esc(String(ks.at(-1)[1]).slice(0,5))}</text>
+  ${ser.slice().reverse().map(x=>`<polyline fill="none" stroke="${x.c}" stroke-width="${x.ad==="Toplam"?2.5:2}" stroke-linejoin="round" points="${x.pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`).join("")}
+  ${ends.map(e=>`<circle cx="${X(ks.length)}" cy="${Y(e.x.pts.at(-1)[1])}" r="4" fill="${e.x.c}" stroke="#141518" stroke-width="2"/><text x="${X(ks.length)+8}" y="${e.y+4}" fill="#ececec" font-size="12">${esc(e.x.ad)} ${f(e.x.pts.at(-1)[1])}</text>`).join("")}
+  ${ks.map((r,i)=>`<rect x="${X(i+.5)}" y="${T}" width="${(W-L-R)/ks.length}" height="${H-T-B}" fill="transparent"><title>${esc(r[1])} · ${esc(r[0])} · ${nAm(r[12])>=0?"+":""}${esc(String(nAm(r[12])))} € · ${f(ser[0].pts[i+1][1])} €</title></rect>`).join("")}
+  </svg><div class="kl">${ser.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.ad)}</span>`).join("")}</div></div>`;
 }
-
 /* ---------- Özet ---------- */
 function renderOzet(oz){
   const v=r=>oz[r-1]?oz[r-1][1]:"–";
   const items=[["Başlangıç kasası (€)",v(2)],["Bakiye (€)",v(18)],["Açık kuponlarda (€)",v(21)],["Net kâr/zarar (€)",v(13)],["ROI",v(14)],["Sonuçlanan seçim",v(9)],["Seçim tutma oranı",v(11)],["Ortalama CLV",v(15)],["Tek bahis tutarı (€)",v(19)],["Durum",v(22)]];
   $("ozet").innerHTML=`<div class="card">${items.map(([a,b])=>`<div class="top" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(a)}</span><span class="cond" style="font-size:22px">${esc(b)}</span></div>`).join("")}
   
-  <p><a href="https://docs.google.com/spreadsheets/d/${SID}/edit" style="color:var(--neon)">Bahis Gunlugu'nu aç</a></p></div>`;
+  <p><a href="https://docs.google.com/spreadsheets/d/${SID}/edit" style="color:var(--neon)">Bahis Gunlugu'nu aç</a></p></div>`+kasaHTML(oz,S.an&&S.an.kp,S.an&&S.an.gl);
 }
 
 $("reload").addEventListener("click",()=>load());

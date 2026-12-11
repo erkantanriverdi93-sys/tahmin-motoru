@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from .isimler import lig_esle, takim_esle
+from .kupa import kupa_mi, kupa_tahmin, takim_bul
 from .konsey import Ayarlar, degerlendir, gunluk_dagit
 from .motor import Motor
 from .pazarlar import HAFTA_PAZARLAR
@@ -39,6 +40,26 @@ def _tarih(s: str) -> pd.Timestamp:
     return pd.to_datetime(s, dayfirst=True)
 
 
+def _motor(motorlar: dict, gecmis: pd.DataFrame, lig: str, gun: pd.Timestamp, ogrenme: dict | None) -> Motor:
+    anahtar = (lig, gun)
+    if anahtar not in motorlar:
+        motorlar[anahtar] = Motor(((ogrenme or {}).get("ayarlar") or {}).get(lig)).fit(gecmis[gecmis.lig == lig], gun)
+    return motorlar[anahtar]
+
+
+def _satir_doldur(satir: dict, olas: dict, xg, satir_piyasa: bool, kupa: bool = False) -> None:
+    if xg:
+        satir["Beklenen gol"] = round(sum(xg), 2)
+        satir["xG (ev-dep)"] = f"{xg[0]:.2f}-{xg[1]:.2f}"
+    for pfx, m in (("", "Atlas"), ("S ", "Nabiz"), ("T ", "Kivilcim")):
+        for p in HAFTA_PAZARLAR:
+            if olas[m]:
+                satir[pfx + p] = round(olas[m][p], 3)
+    ek = (" +piyasa" if satir_piyasa else "") + (" kupa" if kupa else "")
+    satir["S not"] = ("S NB" + ek) if olas["Nabiz"] else "S az veri"
+    satir["T not"] = ("T ham" + ek) if olas["Kivilcim"] else "T az veri"
+
+
 def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
                   zayif: set[str] | None = None, ogrenme: dict | None = None,
                   oranlar: dict | None = None) -> tuple[pd.DataFrame, list]:
@@ -54,6 +75,21 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
         tarih, saat, lig_ad, ev_ad, dep_ad = r[:5]
         satir = {k: "" for k in HAFTA_KOLON}
         lig = lig_esle(str(lig_ad))
+        if lig is None and kupa_mi(str(lig_ad)):
+            gun = _tarih(tarih).normalize()
+            te, td = takim_bul(str(ev_ad), gecmis, gun), takim_bul(str(dep_ad), gecmis, gun)
+            if not te or not td:
+                satir["S not"] = satir["T not"] = f"kupa: takim bulunamadi: {ev_ad if not te else dep_ad}"
+                satirlar.append(satir)
+                continue
+            me = [_motor(motorlar, gecmis, l, gun, ogrenme) for l in (te[0], td[0])]
+            olas, xg = kupa_tahmin(me[0], me[1], te[1], td[1], te[0], td[0],
+                                   gecmis[gecmis.lig == te[0]], gecmis[gecmis.lig == td[0]], gun)
+            _satir_doldur(satir, olas, xg, False, kupa=True)
+            satirlar.append(satir)
+            if str(lig_ad) not in (zayif or set()):
+                gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar)
+            continue
         if lig is None:
             satir["S not"] = satir["T not"] = "lig verisi yok"
             satirlar.append(satir)
@@ -66,10 +102,7 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
             satirlar.append(satir)
             continue
         gun = _tarih(tarih).normalize()
-        anahtar = (lig, gun)
-        if anahtar not in motorlar:
-            motorlar[anahtar] = Motor(((ogrenme or {}).get("ayarlar") or {}).get(lig)).fit(lg, gun)
-        motor = motorlar[anahtar]
+        motor = _motor(motorlar, gecmis, lig, gun, ogrenme)
         o25 = (oranlar or {}).get((_tarih(tarih).strftime("%d.%m.%Y"), ev, dep))
         p_piy = piyasa_olasiligi(*o25) if o25 else None
         olas = motor.tahmin(ev, dep, p_piy)
@@ -82,16 +115,7 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
                         o[p] = d.uygula(m, p, lig, o[p])
                     o["KG Yok"] = 1 - o["KG Var"]
         xg = motor.modeller["Atlas"].lambdalar(ev, dep)
-        if xg:
-            satir["Beklenen gol"] = round(sum(xg), 2)
-            satir["xG (ev-dep)"] = f"{xg[0]:.2f}-{xg[1]:.2f}"
-        for pfx, m in (("", "Atlas"), ("S ", "Nabiz"), ("T ", "Kivilcim")):
-            for p in HAFTA_PAZARLAR:
-                if olas[m]:
-                    satir[pfx + p] = round(olas[m][p], 3)
-        ek = " +piyasa" if satir_piyasa else ""
-        satir["S not"] = ("S NB" + ek) if olas["Nabiz"] else "S az veri"
-        satir["T not"] = ("T ham" + ek) if olas["Kivilcim"] else "T az veri"
+        _satir_doldur(satir, olas, xg, satir_piyasa)
         satirlar.append(satir)
         if str(lig_ad) not in (zayif or set()):
             gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar)

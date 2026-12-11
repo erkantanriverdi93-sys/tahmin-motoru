@@ -264,3 +264,36 @@ def test_xg_varsa_kullanir(lig):
     a0 = Atlas(xg=0).fit(xgli, SON).lambdalar("T0", "T9")
     a1 = Atlas(xg=1).fit(xgli, SON).lambdalar("T0", "T9")
     assert sum(a1) > sum(a0)
+
+
+def test_kupa_iki_lig():
+    import numpy as np
+    import pandas as pd
+    from tahmin.konsey import Ayarlar
+    from tahmin.sheet import hafta_hesapla
+    rng = np.random.default_rng(1)
+    rows = []
+    for lig, takim, ort in (("Premier League", "ABCDEFGH", 1.5), ("Super Lig", "KLMNOPRS", 1.3)):
+        for d in pd.date_range("2026-01-01", periods=60, freq="3D"):
+            e, f = rng.choice(list(takim), 2, replace=False)
+            a, b = rng.poisson(ort * 1.1), rng.poisson(ort * 0.9)
+            rows.append(dict(tarih=d, lig=lig, ev=e, dep=f, evg=a, depg=b, eviy=a // 2, depiy=b // 2))
+    g = pd.DataFrame(rows)
+    fx = pd.DataFrame([["10.12.2026", "21:00", "Şampiyonlar Ligi", "K", "A"]],
+                      columns=["Tarih", "Saat", "Lig", "Ev Sahibi", "Deplasman"])
+    t, _ = hafta_hesapla(g, fx, Ayarlar(), oranlar={})
+    assert "kupa" in t.iloc[0]["T not"]
+    assert 0 < float(t.iloc[0]["T MS 2.5 Ust"]) < 1
+
+
+def test_neden_tutmadi():
+    import pandas as pd
+    from tahmin.konsey import Ayarlar
+    from tahmin.rapor import neden_tutmadi
+    rows = [dict(tarih="01.12.2026", lig="Bundesliga", pazar="KG Var", y=int(i < 3),
+                 Atlas=0.6, Nabiz=0.5, Kivilcim=0.66) for i in range(10)]
+    rows += [dict(tarih="02.12.2026", lig="Serie A", pazar="KG Var", y=int(i < 7),
+                  Atlas=0.6, Nabiz=0.5, Kivilcim=0.66) for i in range(10)]
+    out = neden_tutmadi(pd.DataFrame(rows), Ayarlar())
+    assert out and out[0].startswith("Bundesliga · KG Var") and "3/10" in out[0]
+    assert not any(o.startswith("Serie A ·") for o in out)

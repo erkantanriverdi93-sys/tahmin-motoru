@@ -1,0 +1,24 @@
+# Tahmin motoru
+
+Atlas, Nabız ve Kıvılcım sistemlerinin test edilebilir Python hâli.
+
+| Modül | İçerik |
+|---|---|
+| `tahmin/atlas.py` | Poisson + Dixon-Coles, zaman ağırlıklı lig verisi |
+| `tahmin/nabiz.py` | Son 8 maç formu, negatif binom, takımın ilk yarı payı |
+| `tahmin/kivilcim.py` | Ham gol ortalamaları (iç saha / dış saha) |
+| `tahmin/konsey.py` | Uzman eşiği, renk (3/3, 2/3, 1), tutar payı, EV < %5 ve "en az @x" |
+| `tahmin/kalibrasyon.py` | Pazartesi güncellemesi: Brier ile uzman, kâr/isabet ile eşik (≥50 maç, ≥30 oranlı, ±0,02) |
+| `tahmin/sheet.py` | Sheet Hafta L–AN satırları, Model Ayarlari JSON'u, konsey önerileri |
+| `tahmin/isimler.py` | Sheet takım adları → football-data adları |
+| `tahmin/backtest.py` | Haftalık yeniden eğitimle ileriye dönük test |
+
+Veri: football-data.co.uk (11 lig; ŞL/AL/KL bu kaynakta yok).
+
+```
+pip install -e .[test]
+python -m tahmin indir --veri data/
+python -m tahmin hafta --veri data/ --fikstur hafta.csv --ayarlar ayar.json --cikti cikti/
+python -m tahmin backtest --veri data/ --cikti bt/
+pytest
+```

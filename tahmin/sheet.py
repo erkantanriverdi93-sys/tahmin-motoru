@@ -1,0 +1,90 @@
+"""Sheet ile alışveriş: Hafta satırları (O–AN), Model Ayarlari ve konsey çıktısı.
+
+Motor Sheet'e kendisi bağlanmaz. Zamanlanmış görev Sheet'ten CSV okur,
+motoru çalıştırır ve çıkan değerleri aynı sütunlara yazar.
+"""
+import csv
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pandas as pd
+
+from .isimler import lig_esle, takim_esle
+from .konsey import Ayarlar, degerlendir
+from .motor import Motor
+from .pazarlar import HAFTA_PAZARLAR
+
+HAFTA_KOLON = (
+    ["Beklenen gol", "xG (ev-dep)"]
+    + HAFTA_PAZARLAR
+    + [f"S {p}" for p in HAFTA_PAZARLAR] + ["S not"]
+    + [f"T {p}" for p in HAFTA_PAZARLAR] + ["T not"]
+)
+
+
+def ayar_oku(yol: Path | None) -> Ayarlar:
+    if not yol or not Path(yol).exists():
+        return Ayarlar()
+    d = json.loads(Path(yol).read_text())
+    return Ayarlar(d["uzman"], d["esik"])
+
+
+def ayar_yaz(ayar: Ayarlar, yol: Path) -> None:
+    Path(yol).write_text(json.dumps(asdict(ayar), ensure_ascii=False, indent=1))
+
+
+def _tarih(s: str) -> pd.Timestamp:
+    return pd.to_datetime(s, dayfirst=True)
+
+
+def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar) -> tuple[pd.DataFrame, list]:
+    """fikstur: Tarih, Saat, Lig, Ev Sahibi, Deplasman (Sheet Hafta A–E).
+    Döner: (Hafta L–AN değerleri, konsey önerileri)."""
+    motorlar: dict = {}
+    satirlar, oneriler = [], []
+    for r in fikstur.itertuples(index=False):
+        tarih, saat, lig_ad, ev_ad, dep_ad = r[:5]
+        satir = {k: "" for k in HAFTA_KOLON}
+        lig = lig_esle(str(lig_ad))
+        if lig is None:
+            satir["S not"] = satir["T not"] = "lig verisi yok"
+            satirlar.append(satir)
+            continue
+        lg = gecmis[gecmis.lig == lig]
+        adlar = sorted(set(lg.ev) | set(lg.dep))
+        ev, dep = takim_esle(str(ev_ad), adlar), takim_esle(str(dep_ad), adlar)
+        if not ev or not dep:
+            satir["S not"] = satir["T not"] = f"takim eslesmedi: {ev_ad if not ev else dep_ad}"
+            satirlar.append(satir)
+            continue
+        gun = _tarih(tarih).normalize()
+        anahtar = (lig, gun)
+        if anahtar not in motorlar:
+            motorlar[anahtar] = Motor().fit(lg, gun)
+        motor = motorlar[anahtar]
+        olas = motor.tahmin(ev, dep)
+        xg = motor.modeller["Atlas"].lambdalar(ev, dep)
+        if xg:
+            satir["Beklenen gol"] = round(sum(xg), 2)
+            satir["xG (ev-dep)"] = f"{xg[0]:.2f}-{xg[1]:.2f}"
+        for pfx, m in (("", "Atlas"), ("S ", "Nabiz"), ("T ", "Kivilcim")):
+            for p in HAFTA_PAZARLAR:
+                if olas[m]:
+                    satir[pfx + p] = round(olas[m][p], 3)
+        satir["S not"] = "S NB" if olas["Nabiz"] else "S az veri"
+        satir["T not"] = "T ham" if olas["Kivilcim"] else "T az veri"
+        satirlar.append(satir)
+        for o in degerlendir(olas, ayar):
+            oneriler.append({"tarih": tarih, "saat": saat, "lig": lig_ad, "ev": ev_ad, "dep": dep_ad,
+                             **asdict(o)})
+    return pd.DataFrame(satirlar, columns=HAFTA_KOLON), oneriler
+
+
+def fikstur_oku(yol: Path) -> pd.DataFrame:
+    with open(yol, newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    if rows and rows[0][0].strip().lower() == "tarih":
+        rows = rows[1:]
+    return pd.DataFrame([r[:5] for r in rows if len(r) >= 5 and r[0]],
+                        columns=["Tarih", "Saat", "Lig", "Ev Sahibi", "Deplasman"])

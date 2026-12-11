@@ -1,0 +1,39 @@
+# Backtest özeti (Eylül 2023 – Aralık 2026, 11 lig, 11.874 maç)
+
+Her lig her Pazartesi yeniden eğitildi; maçlar sadece geçmiş veriyle tahmin edildi.
+
+## Başlangıç eşikleri ve uzmanlarla isabet
+
+| Pazar | Uzman | Eşik | Seçim | İsabet | Taban (tüm maçlar) |
+|---|---|---|---|---|---|
+| KG Var | Kıvılcım | .58 | 3924 | %58,9 | %54,9 |
+| KG Yok | Kıvılcım | .58 | 716 | %52,9 | %45,1 |
+| İY 1.5 Üst | Nabız | .42 | 2925 | %40,4 | %36,0 |
+| İY 2.5 Üst | Nabız | .18 | 2753 | %15,4 | %13,1 |
+| MS 2.5 Üst | Atlas | .60 | 3230 | %63,4 | %54,3 |
+| MS 3.5 Üst | Atlas | .40 | 2534 | %42,9 | %31,6 |
+| MS 4.5 Üst | Nabız | .24 | 2045 | %20,8 | %15,3 |
+| MS 5.5 Üst | Nabız | .12 | 2082 | %10,4 | %6,7 |
+| MS 6.5 Üst | Nabız | .06 | 1626 | %4,6 | %2,5 |
+
+## Brier (düşük iyi)
+
+| Pazar | Atlas | Nabız | Kıvılcım | Taban |
+|---|---|---|---|---|
+| KG Var | .2489 | .2502 | .2483 | .2476 |
+| İY 1.5 Üst | .2282 | .2336 | .2296 | .2304 |
+| İY 2.5 Üst | .1130 | .1152 | .1137 | .1137 |
+| MS 2.5 Üst | .2459 | .2493 | .2473 | .2482 |
+| MS 3.5 Üst | .2122 | .2154 | .2137 | .2162 |
+| MS 4.5 Üst | .1282 | .1302 | .1290 | .1297 |
+
+Piyasa (ortalama oranlardan) MS 2.5 Üst Brier: .2393, yani bahisçi modellerden daha iyi.
+
+## Kâr (sadece MS 2.5 Üst'te oran verisi var)
+
+- EV ≥ %5 filtresiyle oynanan bahisler: ROI yaklaşık −%7.
+- %70 isabet sadece MS 2.5 Üst'te, Atlas ≥ .71 ile mümkün (maçların ~%6'sı, isabet %71,1).
+
+## Renk
+
+- Yeşil %36,9, turuncu %34,2, kırmızı %32,3 isabet (tüm pazarlar karışık).

@@ -1,0 +1,58 @@
+"""Nabız: son 8 maç formu, negatif binom toplam gol, takımın ilk yarı payı."""
+import numpy as np
+import pandas as pd
+
+from .dagilim import ust_olasilik_nb
+
+SON_N = 8
+MIN_MAC = 5
+IY_ONCUL = 8  # İY payını lig ortalamasına çeken öncül ağırlık (gol)
+
+
+class Nabiz:
+    ad = "Nabiz"
+
+    def fit(self, gecmis: pd.DataFrame, tarih: pd.Timestamp) -> "Nabiz":
+        g = gecmis[(gecmis.tarih < tarih) & (gecmis.tarih >= tarih - pd.Timedelta(days=400))]
+        self.hazir = len(g) >= 30
+        if not self.hazir:
+            return self
+        ev = pd.DataFrame({"takim": g.ev, "tarih": g.tarih, "atti": g.evg, "yedi": g.depg,
+                           "iy": g.eviy + g.depiy, "top": g.evg + g.depg})
+        dp = pd.DataFrame({"takim": g.dep, "tarih": g.tarih, "atti": g.depg, "yedi": g.evg,
+                           "iy": g.eviy + g.depiy, "top": g.evg + g.depg})
+        uzun = pd.concat([ev, dp]).sort_values("tarih")
+        son = uzun.groupby("takim").tail(SON_N)
+        self.form = son.groupby("takim").agg(atti=("atti", "mean"), yedi=("yedi", "mean"),
+                                             iy=("iy", "sum"), top=("top", "sum"),
+                                             n=("atti", "size"))
+        tot = g.evg + g.depg
+        self.lig_ort = float(tot.mean())
+        self.ev_carpan = float(np.sqrt(g.evg.mean() / max(g.depg.mean(), 1e-6)))
+        var = float(tot.var())
+        self.r = self.lig_ort ** 2 / (var - self.lig_ort) if var > self.lig_ort else None
+        gi = g.dropna(subset=["eviy"])
+        self.lig_iy_pay = float((gi.eviy + gi.depiy).sum() / max((gi.evg + gi.depg).sum(), 1))
+        return self
+
+    def tahmin(self, ev: str, dep: str) -> dict | None:
+        if not self.hazir or ev not in self.form.index or dep not in self.form.index:
+            return None
+        fe, fd = self.form.loc[ev], self.form.loc[dep]
+        if fe.n < MIN_MAC or fd.n < MIN_MAC:
+            return None
+        lam = (fe.atti + fd.yedi) / 2 * self.ev_carpan
+        mu = (fd.atti + fe.yedi) / 2 / self.ev_carpan
+        ort = lam + mu
+        out = {f"MS {k}.5 Ust": ust_olasilik_nb(ort, self.r, k + 0.5) for k in (2, 3, 4, 5, 6)}
+        out["KG Var"] = float((1 - np.exp(-lam)) * (1 - np.exp(-mu)))
+
+        def pay(f):
+            return (f.iy + IY_ONCUL * self.lig_iy_pay) / (f.top + IY_ONCUL)
+
+        iy_ort = ort * (pay(fe) + pay(fd)) / 2
+        # NB'nin binom inceltmesi yine NB'dir (aynı r)
+        out["IY 1.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 1.5)
+        out["IY 2.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 2.5)
+        out["_xg"] = (float(lam), float(mu))
+        return out

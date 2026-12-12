@@ -147,14 +147,36 @@ function canliIhtimal(pz, e, lh, la, sonuc, onceden) {
   }
   return poisUst(rh + ra, Math.floor(line) + 1 - hs - as);
 }
-function xgHaritasi(ss) {
-  const h = {}, sh = ss.getSheetByName("Hafta");
-  if (!sh) return h;
+function haftaOku(ss) {
+  const sh = ss.getSheetByName("Hafta"), xg = {}, satir = [];
+  if (!sh) return { xg, satir };
   sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 13).getValues().forEach(r => {
+    const t = r[0] instanceof Date ? tarihStr(r[0]) : String(r[0]);
     const m = String(r[12] || "").match(/([\d.]+)\s*-\s*([\d.]+)/);
-    if (m) h[norm(r[3]) + "|" + norm(r[4])] = [parseFloat(m[1]), parseFloat(m[2])];
+    if (m) xg[norm(r[3]) + "|" + norm(r[4])] = [parseFloat(m[1]), parseFloat(m[2])];
+    const saat = r[1] instanceof Date ? Utilities.formatDate(r[1], "Europe/Amsterdam", "HH:mm") : String(r[1] || "");
+    satir.push({ tarih: t, saat, lig: String(r[2]), ev: String(r[3]), dep: String(r[4]) });
   });
-  return h;
+  return { xg, satir };
+}
+// Bugün/dün başlama saati şu andan [-140 dk, +10 dk] aralığında maç var mı?
+function aktifMi(satir, now) {
+  return satir.some(x => {
+    const p = x.tarih.split("."), h = x.saat.split(":");
+    if (p.length < 3 || h.length < 2) return false;
+    const ko = Utilities.parseDate(`${p[2]}-${p[1]}-${p[0]} ${h[0]}:${h[1]}`, "Europe/Amsterdam", "yyyy-MM-dd HH:mm").getTime();
+    const d = (now.getTime() - ko) / 60000;
+    return d > -10 && d < 140;
+  });
+}
+function eslestir(evler, ev, dep) {
+  let best = null, bs = 0;
+  evler.forEach(e => {
+    const sh = benzer(ev, e.h.n) || benzer(ev, e.h.s);
+    const sa = benzer(dep, e.a.n) || benzer(dep, e.a.s);
+    if (((sh && sa) || Math.max(sh, sa) >= 2) && sh + sa > bs) { bs = sh + sa; best = e; }
+  });
+  return best;
 }
 function yuzde(v) { const n = parseFloat(String(v).replace("%", "").replace(",", ".")); return isNaN(n) ? NaN : (String(v).includes("%") || n > 1 ? n / 100 : n); }
 
@@ -206,11 +228,13 @@ function canliGuncelle() {
     const t = r[0] instanceof Date ? tarihStr(r[0]) : String(r[0]);
     if (r[18] && (t === bugun || t === dun) && ESPN[r[2]]) secim.push({ row: i + 2, tarih: t, lig: r[2], mac: String(r[3]), pazar: String(r[4]), sonuc: String(r[10] || ""), model: yuzde(r[5]), id: String(r[18]) });
   });
-  if (!secim.some(x => !x.sonuc) && ss.getSheetByName("Canli") && PropertiesService.getScriptProperties().getProperty("bos") === "1") return;
-  PropertiesService.getScriptProperties().setProperty("bos", secim.some(x => !x.sonuc) ? "0" : "1");
+  const hf = haftaOku(ss);
+  const pr0 = PropertiesService.getScriptProperties();
+  if (!aktifMi(hf.satir, now) && pr0.getProperty("bos") === "1" && ss.getSheetByName("Canli")) return;
+  pr0.setProperty("bos", aktifMi(hf.satir, now) ? "0" : "1");
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
-  const xg = xgHaritasi(ss), ihtimal = {};
+  const xg = hf.xg, ihtimal = {};
   const cache = {}, satirlar = [], goruldu = {}, macOlay = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];
   secim.forEach(s => {
     const [ev, dep] = s.mac.split(" - ");
@@ -218,12 +242,7 @@ function canliGuncelle() {
     const tum = veriAl(tani).filter(e => e.lig === ESPN[s.lig]);
     const gun = p[2] + p[1] + p[0];
     cache[key] = tum.filter(e => e.gun === gun).concat(tum.filter(e => e.gun !== gun));
-    let best = null, bs = 0;
-    cache[key].forEach(e => {
-      const sh = benzer(ev, e.h.n) || benzer(ev, e.h.s);
-      const sa = benzer(dep, e.a.n) || benzer(dep, e.a.s);
-      if (((sh && sa) || Math.max(sh, sa) >= 2) && sh + sa > bs) { bs = sh + sa; best = e; }
-    });
+    const best = eslestir(cache[key], ev, dep);
     if (!best) { tani.push(`eslesmedi: ${s.mac} [${cache[key].map(e => e.name).join("; ").slice(0, 300)}]`); return; }
     const iy = best.iy || 0, hs = best.h.g, as = best.a.g;
     const bitti = best.completed === true && !/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(best.typeName || "");
@@ -248,11 +267,22 @@ function canliGuncelle() {
   });
   Object.keys(macOlay).forEach(m => bildirimler(m, macOlay[m].e, macOlay[m].sec));
   const kup = kuponDegerleri(ss, veri, ihtimal);
+  const maclar = [];
+  hf.satir.filter(x => x.tarih === bugun && ESPN[x.lig]).forEach(x => {
+    const evs = veriAl(tani).filter(e => e.lig === ESPN[x.lig]);
+    const e = eslestir(evs, x.ev, x.dep);
+    if (!e || e.state === "pre") return;
+    const bit = e.completed === true && !/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(e.typeName || "");
+    const du = bit ? "Bitti" : e.state === "in" ? "Canli" : "Ertelendi";
+    maclar.push([x.ev, x.dep, du, e.detail || "", e.period || 0, e.h.g, e.a.g, e.iy || 0]);
+  });
   cs.clearContents();
   cs.getRange(1, 1, 1, BASLIK.length).setValues([BASLIK]);
   if (satirlar.length) cs.getRange(2, 1, satirlar.length, BASLIK.length).setValues(satirlar);
   cs.getRange(1, 14, 1, 1).setValue("Tani");
   cs.getRange(1, 16, 1, 1).setValue("Bildirim: ntfy " + konu());
+  cs.getRange(1, 25, 1, 8).setValues([["Ev", "Dep", "Durum", "Dakika", "Periyot", "Ev gol", "Dep gol", "IY gol"]]);
+  if (maclar.length) cs.getRange(2, 25, maclar.length, 8).setValues(maclar);
   cs.getRange(1, 18, 1, 6).setValues([["Kupon", "Tutma", "Adil deger", "Tutar", "Oran", "Kalan"]]);
   if (kup.length) cs.getRange(2, 18, kup.length, 6).setValues(kup);
   cs.getRange(2, 14, Math.max(1, tani.length), 1).setValues((tani.length ? tani : ["-"]).map(x => [String(x).slice(0, 500)]));

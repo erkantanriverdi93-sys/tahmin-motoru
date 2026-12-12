@@ -805,57 +805,43 @@ function renderMatches(rows){
   $("days").innerHTML=days.map((t,i)=>{const ds=dstr(t),n=cnt(ds);
     return `<button aria-pressed="${ds===S.day}" data-day="${ds}">${n?`<span class="cnt">${n}</span>`:""}<small>${ds===TODAY?"Bugün":t.getTime()===tmrw.getTime()?"Yarın":esc(t.toLocaleDateString("tr-TR",{weekday:"short"}))}</small><b>${pad(t.getDate())}.${pad(t.getMonth()+1)}</b></button>`}).join("");
   requestAnimationFrame(()=>{const b=$("days").querySelector('[aria-pressed="true"]');if(b)b.scrollIntoView({inline:"center",block:"nearest"})});
-  const dl=dayList();
-  const mkN=m=>m==="guclu"?gucluList(dl).length:dl.filter(r=>inList(r,m)).length,mkL=m=>m==="guclu"?"💪 Güçlü":LBL[m],cur=S.mk==="fix"?"guclu":S.mk;
-  $("mkbar").innerHTML=`<button aria-pressed="${S.mk==="fix"}" data-mk="fix">Fikstür<small>${dl.length}</small></button><button class="mkdd" aria-expanded="${!!S.mkOpen}" aria-pressed="${S.mk!=="fix"}" data-mkdd="1">${esc(mkL(cur))}<small>${mkN(cur)}</small><i>▾</i></button>`;
-  $("mkmenu").innerHTML=["guclu",...COLS].map(m=>`<button aria-pressed="${S.mk===m}" data-mk="${esc(m)}"><span>${esc(mkL(m))}</span><small>${mkN(m)}</small></button>`).join("");
-  $("mkmenu").hidden=!S.mkOpen;["matches","bugunMsg"].forEach(id=>$(id).classList.toggle("mkgizle",!!S.mkOpen));
-  $("filters").hidden=S.mk!=="fix"||!!S.mkOpen;$("mktools").hidden=S.mk==="fix"||S.mk==="guclu"||!!S.mkOpen;
-  if(S.mk!=="fix")return renderMarket();
-  let list=dl;
-  if(S.filter==="fav")list=list.filter(r=>S.fav[keyOf(r)]);
-  const order=LG.map(l=>l[0]);
-  list.sort((x,y)=>{const a=order.indexOf(x[2]),b=order.indexOf(y[2]);return (a<0?99:a)-(b<0?99:b)||String(x[1]).localeCompare(String(y[1]))||String(x[3]).localeCompare(String(y[3]))});
-  S.matches=list.map(r=>({r,mk:marketsOf(r),img:null,odds:null}));
-  if(!list.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent=!week.length?"Fikstür yükleniyor.":S.filter==="fav"?"Takip ettiğin maç yok.":"Maç yok.";$("matches").innerHTML="";return}
+  const fav=r=>S.filter!=="fav"||S.fav[keyOf(r)];
+  const dl=dayList().filter(fav),bad=r=>S.badLg&&S.badLg.has(r[2]);
+  $("mkbar").hidden=true;$("mkmenu").hidden=true;$("mktools").hidden=true;$("filters").hidden=false;
+  S.matches=[];const add=(r,mk)=>S.matches.push({r,mk,img:null,odds:null})-1;
+  if(!dl.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent=!week.length?"Fikstür yükleniyor.":S.filter==="fav"?"Takip ettiğin maç yok.":"Maç yok.";$("matches").innerHTML="";return}
   $("bugunMsg").style.display="none";
-  const groups=[];list.forEach((r,i)=>{let g=groups[groups.length-1];if(!g||g.lig!==r[2]){g={lig:r[2],items:[]};groups.push(g)}g.items.push(i)});
-  $("matches").innerHTML=groups.map(g=>{const L=LG.find(l=>l[0]===g.lig)||[g.lig,"",g.lig,"?","#475569"];
+  const head=(n,ad,m)=>`<div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(n))}</span><div class="nm">${esc(ad)}</div>${m?`<label class="up sm mkimg" aria-label="Toplu oran">📷<input type="file" accept="image/*" multiple data-act="mkimg" data-mk="${esc(m)}"></label><span class="note mkst"></span>`:""}</div>`;
+  const mrow=(r,m,i,k,extra)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]);return `<div class="mr ${extra.fz?"tf":ledOf(r,m)}${k===0?" top1":""}${extra.split?" split":""}" data-i="${i}">
+      <span class="rk">${k+1}</span>
+      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${extra.g?`${esc(LBL[m])} · `:""}${esc(r[1])} · ${esc(L?L[2]:r[2])}${extra.g?"":` · xG ${esc(r[12]||"–")}`}</span>${extra.g?`<span class="gor"><b>@${esc(fmt(1/p))}</b> · en az @${esc(fmt(minOddEV(p)))}</span>`:""}</div>
+      <div class="pp">${esc(pct(p))}</div>
+      <div class="ctl"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran" data-f="odd"><span class="verdict v-no" hidden></span><label class="up sm">📷 Oran<input type="file" accept="image/*" multiple data-act="rowimg"></label><button class="gold" data-act="mk-add"${started(r)?" disabled":""}>${started(r)?"Başladı":"Kupona ekle"}</button><span class="st note"></span></div>
+    </div>`};
+  let html="";
+  /* Güçlü */
+  const G=gucluList(dl);
+  html+=`<section class="league mkc" data-k="guclu">${head(G.length,"💪 Güçlü")}${G.length?G.map(({r,m},k)=>mrow(r,m,add(r,[m]),k,{g:1})).join(""):`<p class="msg mkbos">Uygun maç yok.</p>`}</section>`;
+  /* Pazarlar */
+  for(const m of COLS){
+    const list=dl.filter(r=>inList(r,m)&&!bad(r)).sort((a,b)=>(pickers(b,m).length-pickers(a,m).length)||(split(a,m)-split(b,m))||(pOf(b,m)-pOf(a,m)));
+    list.push(...dl.filter(r=>frozen(r,m)&&pickers(r,m).length&&!bad(r)).sort((a,b)=>pOf(b,m)-pOf(a,m)));
+    if(!list.length)continue;
+    html+=`<section class="league mkc" data-k="${esc(m)}">${head(list.length,LBL[m],m)}`+list.map((r,k)=>{const n=pickers(r,m).length,fz=frozen(r,m),hd=k>0&&(pickers(list[k-1],m).length!==n||frozen(list[k-1],m)!==fz)?`<div class="grp g${fz?0:n}"></div>`:"";return hd+mrow(r,m,add(r,[m]),k,{fz,split:split(r,m)})}).join("")+`</section>`;
+  }
+  /* Fikstür */
+  const order=LG.map(l=>l[0]),fx=[...dl].sort((x,y)=>{const a=order.indexOf(x[2]),b=order.indexOf(y[2]);return (a<0?99:a)-(b<0?99:b)||String(x[1]).localeCompare(String(y[1]))||String(x[3]).localeCompare(String(y[3]))});
+  const groups=[];fx.forEach(r=>{let g=groups[groups.length-1];if(!g||g.lig!==r[2]){g={lig:r[2],items:[]};groups.push(g)}g.items.push(add(r,marketsOf(r)))});
+  html+=`<section class="league mkc" data-k="fix">${head(fx.length,"Fikstür")}`+groups.map(g=>{const L=LG.find(l=>l[0]===g.lig)||[g.lig,"",g.lig,"?","#475569"];
     return `<section class="league"><div class="lh"><span class="ico" style="background:${L[4]}">${L[3]==="eu"?GLOBE:esc(L[3])}</span><div class="nm">${L[1]?esc(L[1])+" <span>·</span> ":""}${esc(L[2])}</div></div>
-    ${g.items.map(i=>{const {r,mk}=S.matches[i],fav=!!S.fav[keyOf(r)];
-      return `<div class="match${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false"><span class="t">${esc(r[1])}</span><span class="h">${esc(r[3])}</span><span class="v">v</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="${fav}" aria-label="Takip et">${STAR}</button>${mk.length||r[5]==="Evet"?`<div class="tags">${r[5]==="Evet"?'<span class="tag pri">Öncelikli</span>':""}${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}${mk.length>3?`<span class="tag">+${mk.length-3}</span>`:""}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")}</section>`}).join("");
+    ${g.items.map(i=>{const {r,mk}=S.matches[i],fv=!!S.fav[keyOf(r)];
+      return `<div class="match${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false"><span class="t">${esc(r[1])}</span><span class="h">${esc(r[3])}</span><span class="v">v</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="${fv}" aria-label="Takip et">${STAR}</button>${mk.length||r[5]==="Evet"?`<div class="tags">${r[5]==="Evet"?'<span class="tag pri">Öncelikli</span>':""}${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}${mk.length>3?`<span class="tag">+${mk.length-3}</span>`:""}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")}</section>`}).join("")+`</section>`;
+  $("matches").innerHTML=html;
 }
 /* Güçlü: her pazarda geçmişte en çok tutan dilim (uzman seçimlerinin en emin %25'i, 08.2025–12.2026 testi) */
 const GUCLU={"KG Var":.628,"KG Yok":.65,"IY 1.5 Ust":.471,"IY 2.5 Ust":.212,"MS 2.5 Ust":.678,"MS 3.5 Ust":.488,"MS 4.5 Ust":.312,"MS 5.5 Ust":.174,"MS 6.5 Ust":.087};
 const gucluList=rows=>rows.flatMap(r=>(S.badLg&&S.badLg.has(r[2]))||started(r)?[]:COLS.filter(m=>GUCLU[m]&&inList(r,m)&&!frozen(r,m)&&pOf(r,m)>=GUCLU[m]).map(m=>({r,m,s:(pOf(r,m)-GUCLU[m])/GUCLU[m]+pickers(r,m).length*.05}))).sort((a,b)=>b.s-a.s);
 const rowMk=i=>(S.matches[i]&&S.matches[i].mk[0])||S.mk;
-function renderGuclu(){
-  const L0=gucluList(dayList());S.matches=L0.map(x=>({r:x.r,mk:[x.m],img:null,odds:null}));
-  if(!L0.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent=!dayList().length?"Maç yok.":"Uygun maç yok.";$("matches").innerHTML="";return}
-  $("bugunMsg").style.display="none";
-  $("matches").innerHTML=`<section class="league"><div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(L0.length))}</span><div class="nm">💪 Güçlü</div></div>`+
-    L0.map(({r,m},i)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]);return `<div class="mr ${ledOf(r,m)}${i===0?" top1":""}" data-i="${i}">
-      <span class="rk">${i+1}</span>
-      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${esc(LBL[m])} · ${esc(r[1])} · ${esc(L?L[2]:r[2])}</span><span class="gor"><b>@${esc(fmt(1/p))}</b> · en az @${esc(fmt(minOddEV(p)))}</span></div>
-      <div class="pp">${esc(pct(p))}</div>
-      <div class="ctl"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran" data-f="odd"><span class="verdict v-no" hidden></span><label class="up sm">📷 Oran<input type="file" accept="image/*" multiple data-act="rowimg"></label><button class="gold" data-act="mk-add">Kupona ekle</button><span class="st note"></span></div>
-    </div>`}).join("")+`</section>`;
-}
-function renderMarket(){
-  if(S.mk==="guclu")return renderGuclu();
-  const m=S.mk,list=dayList().filter(r=>inList(r,m)&&!(S.badLg&&S.badLg.has(r[2]))).sort((a,b)=>(pickers(b,m).length-pickers(a,m).length)||(split(a,m)-split(b,m))||(pOf(b,m)-pOf(a,m)));
-  list.push(...dayList().filter(r=>frozen(r,m)&&pickers(r,m).length&&!(S.badLg&&S.badLg.has(r[2]))).sort((a,b)=>pOf(b,m)-pOf(a,m)));
-  S.matches=list.map(r=>({r,mk:[m],img:null,odds:null}));
-  if(!list.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent=!dayList().length?"Maç yok.":!dayList().some(hasModel)?"Analiz yakında.":"Uygun maç yok.";$("matches").innerHTML="";return}
-  $("bugunMsg").style.display="none";
-  $("matches").innerHTML=`<section class="league"><div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(list.length))}</span><div class="nm">${esc(LBL[m])}</div></div>`+
-    list.map((r,i)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]),n=pickers(r,m).length,fz=frozen(r,m),hd=i>0&&(pickers(list[i-1],m).length!==n||frozen(list[i-1],m)!==fz)?`<div class="grp g${fz?0:n}"></div>`:"";return hd+`<div class="mr ${fz?"tf":ledOf(r,m)}${i===0?" top1":""}${split(r,m)?" split":""}" data-i="${i}">
-      <span class="rk">${i+1}</span>
-      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${esc(r[1])} · ${esc(L?L[2]:r[2])} · xG ${esc(r[12]||"–")}</span></div>
-      <div class="pp">${esc(pct(p))}</div>
-      <div class="ctl"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran" data-f="odd"><span class="verdict v-no" hidden></span><label class="up sm">📷 Oran<input type="file" accept="image/*" multiple data-act="rowimg"></label><button class="gold" data-act="mk-add"${started(r)?" disabled":""}>${started(r)?"Başladı":"Kupona ekle"}</button><span class="st note"></span></div>
-    </div>`}).join("")+`</section>`;
-}
 function oddsVote(r,m,o){const u=UZ[m];if(u&&!isNaN(pM(r,m,u))){const pu=pM(r,m,u);if(evOf(pu,o)<0.05)return {n:0,tot:3,need:minOddEV(pu),ev:evOf(pu,o)};const n=["a","b","c"].filter(k=>!isNaN(pM(r,m,k))&&evOf(pM(r,m,k),o)>=0.05).length;return {n,tot:3,need:minOddEV(pu),ev:evOf(pu,o)}}const ks=["a","b","c"].filter(k=>!isNaN(pM(r,m,k)));const ev=ks.map(k=>evOf(pM(r,m,k),o));const n=ev.filter(x=>x>=0.05).length;const mins=ks.map(k=>minOddEV(pM(r,m,k))).sort((x,y)=>x-y);return {n,tot:ks.length,need:mins[Math.min(1,mins.length-1)],ev:evOf(pOf(r,m),o)}}
 function setVerdict(box,p,o){const v=box.querySelector(".verdict");box.classList.remove("o3","o2","o1");if(!(o>1)){v.hidden=true;return}
   const i=+box.dataset.i,m=S.matches[i],mk=rowMk(i),x=oddsVote(m.r,mk,o);v.hidden=false;
@@ -884,6 +870,20 @@ $("filters").addEventListener("click",e=>{const b=e.target.closest("[data-f]");i
 $("matches").addEventListener("keydown",e=>{const row=e.target.closest(".match");if(row&&e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggle(+row.dataset.i)}});
 $("matches").addEventListener("input",e=>{const mr=e.target.closest(".mr");if(!mr||!e.target.matches('[data-f="odd"]'))return;setVerdict(mr,pOf(S.matches[+mr.dataset.i].r,rowMk(+mr.dataset.i)),num(e.target.value))});
 $("matches").addEventListener("change",async e=>{
+  if(e.target.matches('[data-act="mkimg"]')){const sec=e.target.closest(".mkc"),fs=[...(e.target.files||[])],st=sec.querySelector(".mkst"),m=e.target.dataset.mk;if(!fs.length)return;
+    const idx=[...sec.querySelectorAll(".mr[data-i]")].map(x=>+x.dataset.i);
+    if(!sample){st.textContent="Claude'a sorma izni bu görünümde yok.";return}
+    st.textContent=`${fs.length} görsel okunuyor…`;
+    try{const prompt=`Bu görüntü(ler) bir bahis sitesinden alınmış. ${LANG_NOTE}
+Pazar: "${m}" — farklı dillerdeki karşılıkları: ${SYN[m]}
+Aşağıdaki maçların her biri için bu pazarın ondalık oranını bul:
+${idx.map(i=>`${i}: ${S.matches[i].r[3]} - ${S.matches[i].r[4]}`).join("\n")}
+Sadece şu JSON'u döndür: {"dil":"<görüntünün dili>","oranlar":[{"i":<numara>,"oran":<sayı veya null>}]}`;
+      const b=await sample.json(prompt,{images:fs,modelTier:"default"});
+      let n=0;for(const x of (b&&b.oranlar)||[]){const o=num(x.oran),mr=sec.querySelector(`.mr[data-i="${+x.i}"]`);if(!(o>1)||!mr)continue;mr.querySelector('[data-f="odd"]').value=o;setVerdict(mr,pOf(S.matches[+x.i].r,m),o);n++}
+      st.textContent=`${n} oran okundu`;
+    }catch(err){st.textContent="Oranlar okunamadı: "+errText(err)}
+    e.target.value="";return}
   if(e.target.matches('[data-act="rowimg"]')){const mr=e.target.closest(".mr"),fs=[...(e.target.files||[])];if(!mr||!fs.length)return;
     const m=S.matches[+mr.dataset.i],st=mr.querySelector(".st"),mk=rowMk(+mr.dataset.i);m.img=fs;
     if(!sample){st.textContent="Claude'a sorma izni bu görünümde yok.";return}
@@ -1137,12 +1137,12 @@ function renderCanli(){const box=$("canli");if(!box||!S.week)return;
 /* ---------- Açılır/kapanır kategoriler ---------- */
 {
   let shut={};try{shut=JSON.parse(localStorage.getItem("shut")||"{}")}catch(e){}
-  const keyOf2=h=>h.textContent.replace(/\d+/g,"").trim();
+  const keyOf2=h=>{const c=h.parentElement.closest(".mkc");return (c&&c!==h.parentElement?"fx:":"")+(h.parentElement.dataset.k?"mk:"+h.parentElement.dataset.k:h.textContent.replace(/\d+/g,"").trim())};
   const apply=root=>{for(const h of root.querySelectorAll(".league>.lh,#canli .card>.top")){const k=keyOf2(h);h.parentElement.classList.toggle("shut",!!shut[k]);h.setAttribute("role","button");h.setAttribute("aria-expanded",String(!shut[k]));h.tabIndex=0}};
   const tog=h=>{const k=keyOf2(h);shut[k]=!shut[k];if(!shut[k])delete shut[k];try{localStorage.setItem("shut",JSON.stringify(shut))}catch(e){}apply(h.closest("#matches,#canli"))};
   for(const id of ["matches","canli"]){const el=$(id);if(!el)continue;
     new MutationObserver(()=>apply(el)).observe(el,{childList:true});
-    el.addEventListener("click",e=>{const h=e.target.closest(".league>.lh,.card>.top");if(h&&el.contains(h)&&!e.target.closest("button,input,a"))tog(h)});
+    el.addEventListener("click",e=>{const h=e.target.closest(".league>.lh,.card>.top");if(h&&el.contains(h)&&!e.target.closest("button,input,a,label"))tog(h)});
     el.addEventListener("keydown",e=>{const h=e.target.closest(".league>.lh,.card>.top");if(h&&(e.key==="Enter"||e.key===" ")){e.preventDefault();tog(h)}})}
 }
 
@@ -1286,6 +1286,8 @@ button.gold,button.pri{background:#ececec;color:#0d0e10;border-color:#ececec}
 .mkmenu button{display:flex;justify-content:space-between;align-items:center;min-height:34px;padding:4px 12px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--ink);font-size:13px;font-weight:500;text-align:left}
 .mkmenu button small{color:var(--mint);font-weight:700;font-size:11.5px}
 .mkmenu button[aria-pressed=true]{background:#ececec;color:#0d0e10;border-color:#ececec}.mkmenu button[aria-pressed=true] small{color:#0d0e10}
+.mkc{margin-bottom:10px}.mkc>.lh .mkimg{margin-left:auto;min-height:26px;padding:2px 8px;font-size:12px}.mkc>.lh .mkst{font-size:11px}.mkc>.lh .mkimg~.mkst+*{}
+.mkc>.lh .mkimg+.mkst:empty{display:none}.mkc>.lh:has(.mkimg)::after{margin-left:10px}.mkc .league{margin:8px;border-radius:10px}.mkbos{margin:8px 12px}
 .mkgizle{display:none!important}
 @media(max-width:420px){.days button{min-width:50px}}
 </style>

@@ -1,7 +1,7 @@
 /**
  * Maç Bülteni – canlı skor (Google Apps Script, Sheet'e bağlı)
  * Kurulum: script.google.com > Yeni proje > bu kodu yapıştır > kaydet > "kur" fonksiyonunu bir kez çalıştır.
- * Her 5 dakikada açık kupon seçimlerinin skorunu ESPN'den alır, "Canli" sekmesine yazar,
+ * Her 5 dakikada açık kupon seçimlerinin skorunu GitHub'daki canli.json'dan (ESPN kaynaklı) alır, "Canli" sekmesine yazar,
  * maç bitince Gunluk!K (Sonuc) boşsa Kazandi/Kaybetti yazar.
  */
 const ESPN = {
@@ -43,6 +43,17 @@ function benzer(a, b) {
   if (ta.some(x => tb.some(y => x === y || x.slice(0, 5) === y.slice(0, 5)))) return 1;
   return 0;
 }
+let _veri = null;
+function veriAl(tani) {
+  if (_veri) return _veri;
+  _veri = [];
+  try {
+    const res = UrlFetchApp.fetch("https://raw.githubusercontent.com/erkantanriverdi93-sys/tahmin-motoru/canli/canli.json?t=" + Date.now(), { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) { const j = JSON.parse(res.getContentText()); _veri = j.olaylar || []; tani.push("veri " + j.guncelleme + " " + _veri.length); }
+    else tani.push("veri " + res.getResponseCode());
+  } catch (e) { tani.push("veri hata " + e); }
+  return _veri;
+}
 function tarihStr(d) { return Utilities.formatDate(d, "Europe/Amsterdam", "dd.MM.yyyy"); }
 
 function canliGuncelle() {
@@ -61,39 +72,20 @@ function canliGuncelle() {
   secim.forEach(s => {
     const [ev, dep] = s.mac.split(" - ");
     const p = s.tarih.split("."), key = ESPN[s.lig] + p[2] + p[1] + p[0];
-    if (!cache[key]) {
-      cache[key] = [];
-      const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${ESPN[s.lig]}/scoreboard`;
-      for (const url of [`${base}?dates=${p[2]}${p[1]}${p[0]}`, base]) {
-        try {
-          const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-          const code = res.getResponseCode();
-          const evs = code === 200 ? (JSON.parse(res.getContentText()).events || []) : [];
-          tani.push(`${ESPN[s.lig]} ${url === base ? "bugun" : "tarih"} ${code} ${evs.length}`);
-          evs.forEach(e => { if (!cache[key].some(x => x.id === e.id)) cache[key].push(e); });
-          if (evs.length) break;
-        } catch (e) { tani.push(`${ESPN[s.lig]} hata ${e}`); }
-      }
-    }
+    const tum = veriAl(tani).filter(e => e.lig === ESPN[s.lig]);
+    const gun = p[2] + p[1] + p[0];
+    cache[key] = tum.filter(e => e.gun === gun).concat(tum.filter(e => e.gun !== gun));
     let best = null, bs = 0;
     cache[key].forEach(e => {
-      const c = e.competitions[0], h = c.competitors.find(x => x.homeAway === "home"), a = c.competitors.find(x => x.homeAway === "away");
-      const sh = benzer(ev, h.team.displayName) || benzer(ev, h.team.shortDisplayName);
-      const sa = benzer(dep, a.team.displayName) || benzer(dep, a.team.shortDisplayName);
-      if (((sh && sa) || Math.max(sh, sa) >= 2) && sh + sa > bs) { bs = sh + sa; best = { e, c, h, a }; }
+      const sh = benzer(ev, e.h.n) || benzer(ev, e.h.s);
+      const sa = benzer(dep, e.a.n) || benzer(dep, e.a.s);
+      if (((sh && sa) || Math.max(sh, sa) >= 2) && sh + sa > bs) { bs = sh + sa; best = e; }
     });
     if (!best) { tani.push(`eslesmedi: ${s.mac} [${cache[key].map(e => e.name).join("; ").slice(0, 300)}]`); return; }
-    const st = best.e.status, tip = st.type || {};
-    let iy = 0;
-    (best.c.details || []).forEach(d => {
-      if (!d.scoringPlay) return;
-      const m = parseInt(String((d.clock || {}).displayValue || ""), 10);
-      if (!isNaN(m) && m <= 45) iy++;
-    });
-    const hs = Number(best.h.score || 0), as = Number(best.a.score || 0);
-    const bitti = tip.completed === true && !/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(tip.name || "");
-    const durum = bitti ? "Bitti" : tip.state === "in" ? "Canli" : tip.state === "pre" ? "Baslamadi" : "Ertelendi";
-    const iyBitti = bitti || (st.period || 0) >= 2 || tip.name === "STATUS_HALFTIME";
+    const iy = best.iy || 0, hs = best.h.g, as = best.a.g;
+    const bitti = best.completed === true && !/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(best.typeName || "");
+    const durum = bitti ? "Bitti" : best.state === "in" ? "Canli" : best.state === "pre" ? "Baslamadi" : "Ertelendi";
+    const iyBitti = bitti || (best.period || 0) >= 2 || best.typeName === "STATUS_HALFTIME";
     let sonuc = "";
     const pz = s.pazar, line = parseFloat((pz.match(/(\d\.5)/) || [])[1]);
     if (durum !== "Baslamadi" && durum !== "Ertelendi") {
@@ -105,7 +97,7 @@ function canliGuncelle() {
     if (bitti && sonuc && !s.sonuc) gl.getRange(s.row, 11).setValue(sonuc);
     const k = s.mac + "|" + s.pazar;
     if (goruldu[k]) return; goruldu[k] = 1;
-    satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, tip.shortDetail || st.displayClock || "", st.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm")]);
+    satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, best.detail || "", best.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm")]);
   });
   cs.clearContents();
   cs.getRange(1, 1, 1, BASLIK.length).setValues([BASLIK]);

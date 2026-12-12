@@ -1,0 +1,25 @@
+name: Canli skor
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: canli
+  cancel-in-progress: true
+jobs:
+  skor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: ESPN skorlarini cek
+        run: python3 scripts/canli_espn.py /tmp/canli.json
+      - name: canli dalina yaz
+        run: |
+          mkdir -p /tmp/c && cd /tmp/c && git init -q -b canli
+          cp /tmp/canli.json .
+          git config user.name "canli-bot"; git config user.email "actions@users.noreply.github.com"
+          git add canli.json && git commit -qm "canli $(date -u +%H:%M)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" canli

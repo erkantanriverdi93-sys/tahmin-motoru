@@ -478,14 +478,15 @@ async function call(tool,input){
 async function get(range){const p=await call("get_values",{spreadsheetId:SID,range});return (p&&p.values)||[]}
 const errText=e=>(e&&(e.message||e.code))||"bilinmeyen hata";
 
-async function load(full=true){S.lastLoad=Date.now();
+async function load(full=true,quiet=false){S.lastLoad=Date.now();const sy=window.scrollY;
   if(!mcp){const m="Google Sheets bağlantısı bu görünümde kullanılamıyor. Uygulamayı claude.ai'de kendi hesabınla aç ve Google Sheets erişimine izin ver.";$("bugunMsg").textContent=m;$("kuponMsg").textContent=m;renderMatches([]);return}
-  if(full){$("bugunMsg").style.display="block";$("bugunMsg").textContent="Yükleniyor…";}
+  if(full&&!quiet){$("bugunMsg").style.display="block";$("bugunMsg").textContent="Yükleniyor…";}
   try{
     const [oz,hf,gl,kp,fx,du,is,orn,fv,sc,ss,al,hw,ma]=await Promise.all([get("Ozet!A1:C22"),full?get("Hafta!A1:AQ1000"):null,get("Gunluk!A1:S"),get("Kuponlar!A1:N"),full?get("Fikstur!A1:G6000"):null,full?get("Durum!A1:B20"):null,full?get("Isabet!A1:Q20000").catch(()=>[]):null,full?get("Oranlar!A1:M20000").catch(()=>[]):null,full?get("Favoriler!A1:E10000").catch(()=>[]):null,full?get("Secimlerim!A1:L10000").catch(()=>[]):null,full?get("'Sistem Secimleri'!A1:R30000").catch(()=>[]):null,full?get("Alarmlar!A1:H5000").catch(()=>[]):null,full?get("Haftalik!A1:R500").catch(()=>[]):null,full?get("'Model Ayarlari'!A1:C20").catch(()=>[]):null]);
     if(full){S.fx=fx;const u=(du||[]).find(r=>r[0]==="Son guncelleme");for(const [k,n] of [["a","Agirlik Mavi"],["b","Agirlik Kirmizi"],["c","Agirlik Sari"]]){const x=(du||[]).find(r=>r[0]===n);const v=x?num(x[1]):NaN;S.w[k]=v>0?v:1}$("upd").textContent=u&&u[1]?"Son güncelleme: "+u[1]:"";}
     renderBoard(oz,kp);if(full){ALW.clear();PR.clear();for(const x of (ma||[]).slice(1)){if(CUT[x[0]]!==undefined){const k=UZK[x[1]];if(k)UZ[x[0]]=k;const t=num(x[2]);if(t>0&&t<1)CUT[x[0]]=t}}calcBadLg(is||[],orn||[]);if(fv&&fv.length>1){const f={};for(const x of fv.slice(1)){const k=`${x[1]}|${String(x[2]||"").replace(" - ","|")}`;if(x[4]==="Eklendi")f[k]=1;else delete f[k]}S.fav=f;saveFav()}S.hf=hf;renderHit(is||[]);renderMatches(hf);renderTop5();renderIst();S.orn=orn||[];S.an={gl,is:is||[],orn:orn||[],kp,fv:fv||[],sc:sc||[]};S.hw=hw||[];renderAnaliz();S.ss=ss||[];renderSistem();if(S.kpgl)renderCoupons(...S.kpgl);showAlarms(al||[])}await loadCanli();renderCoupons(kp,gl);renderOzet(oz);renderSlip();
-  }catch(e){
+    if(quiet)window.scrollTo(0,sy);
+  }catch(e){if(quiet)return;
     const m="Veriler okunamadı: "+errText(e)+". Yenile ile tekrar dene.";
     $("bugunMsg").style.display="block";$("bugunMsg").textContent=m;$("kuponMsg").textContent=m;
   }
@@ -1008,9 +1009,9 @@ $("slipClose").addEventListener("click",()=>{$("slip").hidden=true;$("slipOpen")
 $("slipList").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;S.slip.splice(+b.dataset.rm,1);saveSlip();renderSlip()});
 $("stakeIn").addEventListener("input",()=>{$("stakeIn").dataset.auto="0"});
 setCat("mac",false);
-setInterval(()=>{if(document.visibilityState==="visible"&&mcp&&$("slip").hidden)load(true)},600000);
+setInterval(()=>{if(document.visibilityState==="visible"&&mcp&&$("slip").hidden)load(true,true)},600000);
 setInterval(async()=>{if(document.visibilityState!=="visible"||!mcp||$("v-kupon").hidden||!S.kpgl||!S.kpgl[0].some(r=>r[10]==="Acik"))return;await loadCanli();renderCoupons(...S.kpgl)},60000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mcp&&S.lastLoad&&Date.now()-S.lastLoad>300000)load(true)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mcp&&S.lastLoad&&Date.now()-S.lastLoad>300000)load(true,true)});
 $("slipClear").addEventListener("click",()=>{S.slip=[];saveSlip();renderSlip()});
 
 $("slipGo").addEventListener("click",async()=>{
@@ -1053,7 +1054,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});
   const list=kp.slice(1).filter(r=>r[0]).reverse();
   const open=list.filter(r=>r[10]==="Acik"),done=list.filter(r=>r[10]!=="Acik").slice(0,20);
-  if(!list.length){$("kuponMsg").style.display="block";$("kuponMsg").textContent="Kupon yok.";$("coupons").innerHTML="";return}
+  if(!list.length){$("kuponMsg").style.display="block";$("kuponMsg").textContent="Kupon yok.";$("coupons").innerHTML="";S.kpHtml="";return}
   $("kuponMsg").style.display="none";
   const badge=s=>s==="Kazandi"?'<span class="verdict v-yes">Kazandı</span>':s==="Kaybetti"?'<span class="verdict v-bad">Kaybetti</span>':s==="Iade"?'<span class="verdict v-no">İade</span>':'<span class="verdict v-mid">Açık</span>';
   const card=r=>{const ss=sels[r[0]]||[],single=ss.length===1;return `<article class="card">
@@ -1064,7 +1065,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
       ${single&&!g[10]?`<div class="res-btns"><input type="number" inputmode="decimal" step="0.01" placeholder="Kapanış oranı" style="width:140px" value="${esc(g[8]||"")}" aria-label="Kapanış oranı"><button data-act="close">Kaydet</button></div>`:""}
       <span class="st note"></span></div><div class="odd">${esc(fmt(num(g[7])))}</div></div>`).join("")}
   </article>`};
-  $("coupons").innerHTML=(open.length?`<h2 class="sec">Açık kuponlar</h2>`+open.map(card).join(""):"")+(done.length?`<h2 class="sec" style="margin-top:16px">Sonuçlananlar</h2>`+done.map(card).join(""):"");
+  const ch=(open.length?`<h2 class="sec">Açık kuponlar</h2>`+open.map(card).join(""):"")+(done.length?`<h2 class="sec" style="margin-top:16px">Sonuçlananlar</h2>`+done.map(card).join(""):"");if(ch!==S.kpHtml){S.kpHtml=ch;$("coupons").innerHTML=ch}
 }
 $("coupons").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const sel=b.closest(".sel");if(!sel)return;const row=sel.dataset.row,st=sel.querySelector(".st");

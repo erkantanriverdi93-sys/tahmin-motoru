@@ -18,6 +18,7 @@ jobs:
       - name: ~5 saat boyunca 15 sn arayla ESPN skorlarini cek
         env:
           GH_TOKEN: ${{ github.token }}
+          NTFY: ${{ secrets.NTFY }}
         run: |
           mkdir -p /tmp/c && cd /tmp/c && git init -q -b canli
           git config user.name "canli-bot"; git config user.email "actions@users.noreply.github.com"
@@ -29,6 +30,7 @@ jobs:
             # ~3 saatte bir mac verisini yenile
             if [ $((SIMDI-VERI)) -ge 10800 ]; then gh api -X POST "repos/${{ github.repository }}/actions/workflows/veri.yml/dispatches" -f ref=main || true; VERI=$SIMDI; fi
             python3 "$GITHUB_WORKSPACE/scripts/canli_espn.py" canli.json || true
+            python3 "$GITHUB_WORKSPACE/scripts/bildirim.py" canli.json /tmp/bildirim_durum.json || true
             OZ=$(python3 -c "import json,hashlib;d=json.load(open('canli.json'));print(hashlib.md5(json.dumps(d['olaylar']).encode()).hexdigest())" 2>/dev/null || echo x)
             if [ -s canli.json ] && { [ "$OZ" != "$ONCEKI" ] || [ $((SIMDI-SON)) -ge 1800 ]; }; then
               git add canli.json && git commit -q --allow-empty -m "canli $(date -u +%H:%M:%S)" && git push -q -f "$URL" canli && ONCEKI="$OZ" && SON=$SIMDI

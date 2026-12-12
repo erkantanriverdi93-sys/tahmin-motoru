@@ -45,12 +45,15 @@ function benzer(a, b) {
   return 0;
 }
 let _veri = null;
+var _ghBildirim = 0;
+// GitHub Action son 40 dk içinde bildirim gönderiyorsa maç bildirimlerini o yapar
+function ghAktif() { return _ghBildirim && (Date.now() / 1000 - _ghBildirim) < 2400; }
 function veriAl(tani) {
   if (_veri) return _veri;
   _veri = [];
   try {
     const res = UrlFetchApp.fetch("https://raw.githubusercontent.com/erkantanriverdi93-sys/tahmin-motoru/canli/canli.json?t=" + Date.now(), { muteHttpExceptions: true });
-    if (res.getResponseCode() === 200) { const j = JSON.parse(res.getContentText()); _veri = j.olaylar || []; tani.push("veri " + j.guncelleme + " " + _veri.length); }
+    if (res.getResponseCode() === 200) { const j = JSON.parse(res.getContentText()); _veri = j.olaylar || []; _ghBildirim = j.bildirim || 0; tani.push("veri " + j.guncelleme + " " + _veri.length); }
     else tani.push("veri " + res.getResponseCode());
   } catch (e) { tani.push("veri hata " + e); }
   return _veri;
@@ -85,14 +88,14 @@ function bildir(baslik, mesaj, oncelik) {
 }
 
 // Maç başına önceki durumla karşılaştırıp bildirim gönderir.
-function bildirimler(mac, e, secimler) {
+function bildirimler(mac, e, secimler, sessiz) {
   const pr = PropertiesService.getScriptProperties(), key = "d_" + mac;
   const once = JSON.parse(pr.getProperty(key) || "null");
   const ol = e.ol || [];
   const simdi = { st: e.state, c: e.completed, tn: e.typeName, hs: e.h.g, as: e.a.g, n: ol.length, r: {} };
   secimler.forEach(x => { simdi.r[x.pazar] = x.sonuc; });
   pr.setProperty(key, JSON.stringify(simdi));
-  if (!once) return;
+  if (!once || sessiz) return;
   const [ev, dep] = mac.split(" - "), skor = `${ev} ${simdi.hs}-${simdi.as} ${dep}`, dk = e.detail || "";
   if (once.st === "pre" && simdi.st === "in") bildir("▶️ Başladı", mac, 4);
   if (/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(simdi.tn) && simdi.tn !== once.tn) bildir("⛔ İptal / ertelendi", mac, 5);
@@ -318,7 +321,20 @@ function canliGuncelle() {
     if (goruldu[k]) return; goruldu[k] = 1;
     satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, best.detail || "", best.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm"), isNaN(pr) ? "" : Math.round(pr * 1000) / 1000]);
   });
-  Object.keys(macOlay).forEach(m => bildirimler(m, macOlay[m].e, macOlay[m].sec));
+  const sessiz = ghAktif();
+  Object.keys(macOlay).forEach(m => bildirimler(m, macOlay[m].e, macOlay[m].sec, sessiz));
+  if (sessiz) tani.push("bildirimler GitHub'dan");
+  // Kupon maç listesini GitHub Action'a gizli konu üzerinden bildir
+  try {
+    const liste = [];
+    Object.keys(macOlay).forEach(m => macOlay[m].sec.forEach(x => liste.push({ id: String(macOlay[m].e.id), mac: m, pazar: x.pazar })));
+    const js = JSON.stringify({ maclar: liste }), prl = PropertiesService.getScriptProperties();
+    const eski = Number(prl.getProperty("liste_t") || 0);
+    if (liste.length && (prl.getProperty("liste_h") !== js || Date.now() - eski > 6 * 3600 * 1000)) {
+      UrlFetchApp.fetch("https://ntfy.sh/" + konu() + "-liste", { method: "post", payload: js, muteHttpExceptions: true, headers: { "Cache": "yes" } });
+      prl.setProperty("liste_h", js); prl.setProperty("liste_t", String(Date.now()));
+    }
+  } catch (e) { tani.push("liste hata " + e); }
   const kup = kuponDegerleri(ss, veri, ihtimal);
   const maclar = [];
   hf.satir.filter(x => x.tarih === bugun && ESPN[x.lig]).forEach(x => {

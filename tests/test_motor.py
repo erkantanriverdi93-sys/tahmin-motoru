@@ -297,3 +297,21 @@ def test_neden_tutmadi():
     out = neden_tutmadi(pd.DataFrame(rows), Ayarlar())
     assert out and out[0].startswith("Bundesliga · KG Var") and "3/10" in out[0]
     assert not any(o.startswith("Serie A ·") for o in out)
+
+
+def test_tac_kurali_uzman_degistirir():
+    import numpy as np
+    import pandas as pd
+    from tahmin.kalibrasyon import guncelle
+    from tahmin.konsey import Ayarlar
+    rng = np.random.default_rng(3)
+    n = 120
+    y = rng.integers(0, 2, n)
+    # Nabız seçtiğinde (p>=.42) daha çok tutuyor; Brier'ler yakın
+    nab = np.where(y == 1, rng.uniform(0.38, 0.5, n), rng.uniform(0.3, 0.44, n))
+    atl = rng.uniform(0.3, 0.5, n)
+    d = pd.DataFrame({"pazar": "IY 1.5 Ust", "y": y, "Atlas": atl, "Nabiz": nab, "Kivilcim": atl, "oran": np.nan})
+    a = Ayarlar()
+    a.uzman["IY 1.5 Ust"] = "Atlas"
+    yeni, log = guncelle(d, a)
+    assert yeni.uzman["IY 1.5 Ust"] == "Nabiz"

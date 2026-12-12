@@ -32,10 +32,12 @@ def liste_al(konu, durum):
         satirlar = urllib.request.urlopen(req, timeout=10).read().decode().strip().splitlines()
         msj = [json.loads(s) for s in satirlar if s.strip()]
         msj = [m for m in msj if m.get("event") == "message"]
+        durum["liste_n"] = len(msj)
         if msj:
             durum["liste"] = json.loads(msj[-1]["message"]).get("maclar", [])
     except Exception as e:  # noqa: BLE001
         print("liste hata", e)
+        durum["liste_hata"] = type(e).__name__
     return durum.get("liste", [])
 
 
@@ -92,7 +94,8 @@ def mac_bildir(konu, mac, e, pazarlar, once):
 
 
 def main(canli, durum_yolu):
-    konu = os.environ.get("NTFY", "").strip()
+    konu = os.environ.get("NTFY", "").strip().strip("/")
+    konu = re.sub(r"^(https?://)?(www\.)?ntfy\.sh/", "", konu).split("/")[0].strip()
     if not konu:
         veri = json.load(open(canli, encoding="utf8"))
         veri["bildirim_tani"] = "NTFY secret yok"
@@ -112,7 +115,9 @@ def main(canli, durum_yolu):
     for eid, x in maclar.items():
         if eid in olay:
             m_durum[eid] = mac_bildir(konu, x["mac"], olay[eid], x["pz"], m_durum.get(eid))
-    veri["bildirim_tani"] = f"liste {len(liste)} secim, {sum(1 for e in maclar if e in olay)} mac eslesti"
+    veri["bildirim_tani"] = (f"liste {len(liste)} secim, {sum(1 for e in maclar if e in olay)} mac eslesti; "
+                             f"ntfy mesaj {durum.get('liste_n')}, hata {durum.get('liste_hata', '-')}; "
+                             f"konu onek {konu.startswith('macbulteni-')} uzunluk {len(konu)}")
     # Apps Script bu alanı görünce maç bildirimlerini göndermez (çift bildirim olmasın)
     if liste:
         veri["bildirim"] = int(time.time())

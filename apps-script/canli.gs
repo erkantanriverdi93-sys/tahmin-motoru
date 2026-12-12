@@ -80,11 +80,19 @@ function konu() {
   return k;
 }
 
+// ntfy, Google'ın ortak IP'lerinden gelen isteklere bazen 429 verir: birkaç kez dene
+function ntfyPost(url, opt) {
+  let kod = 0;
+  for (let i = 0; i < 4; i++) {
+    try { kod = UrlFetchApp.fetch(url, Object.assign({ method: "post", muteHttpExceptions: true }, opt)).getResponseCode(); } catch (e) { kod = -1; }
+    if (kod === 200) return kod;
+    Utilities.sleep(1500 * (i + 1));
+  }
+  return kod;
+}
 function bildir(baslik, mesaj, oncelik) {
-  try {
-    UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-      payload: JSON.stringify({ topic: konu(), title: baslik, message: mesaj, priority: oncelik || 4, tags: ["soccer"] }) });
-  } catch (e) {}
+  ntfyPost("https://ntfy.sh/", { contentType: "application/json",
+    payload: JSON.stringify({ topic: konu(), title: baslik, message: mesaj, priority: oncelik || 4, tags: ["soccer"] }) });
 }
 
 // Maç başına önceki durumla karşılaştırıp bildirim gönderir.
@@ -331,8 +339,7 @@ function canliGuncelle() {
     const js = JSON.stringify({ maclar: liste }), prl = PropertiesService.getScriptProperties();
     const eski = Number(prl.getProperty("liste_t") || 0);
     if (liste.length && (prl.getProperty("liste_h") !== js || !/^200/.test(prl.getProperty("liste_kod") || "") || Date.now() - eski > 6 * 3600 * 1000)) {
-      const rs = UrlFetchApp.fetch("https://ntfy.sh/" + konu() + "-liste", { method: "post", payload: js, contentType: "text/plain; charset=utf-8", muteHttpExceptions: true });
-      const kod = rs.getResponseCode();
+      const kod = ntfyPost("https://ntfy.sh/" + konu() + "-liste", { payload: js, contentType: "text/plain; charset=utf-8" });
       prl.setProperty("liste_kod", String(kod) + " " + Utilities.formatDate(new Date(), "Europe/Amsterdam", "HH:mm"));
       if (kod === 200) { prl.setProperty("liste_h", js); prl.setProperty("liste_t", String(Date.now())); }
     }

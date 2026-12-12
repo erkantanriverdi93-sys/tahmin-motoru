@@ -21,7 +21,7 @@ function kur() {
 }
 
 function norm(s) {
-  return String(s || "").replace(/ı/g, "i").replace(/İ/g, "i").normalize("NFD").replace(/[̀-ͯ]/g, "")
+  return String(s || "").replace(/ı/g, "i").replace(/İ/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/ß/g, "ss").replace(/[^a-z0-9 ]/g, " ")
     .replace(/\b(fc|sc|sv|cf|ac|afc|fk|sk|bsc|vfb|vfl|tsg|rb|as|ss|us|ud|cd|rc|club|de|calcio|1|04|05|09|98|1846|1899|1900|1907)\b/g, " ")
     .replace(/\s+/g, " ").trim();

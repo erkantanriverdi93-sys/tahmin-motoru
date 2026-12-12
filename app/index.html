@@ -1089,7 +1089,7 @@ function liveOf(mac,pz){const r=(S.canli||[]).find(x=>x[0]===mac&&x[1]===pz);if(
   const pr=num(r[12]),pt=!r[10]&&pr>=0&&pr<=1?` · %${Math.round(pr*100)}`:"";
   return `<span class="lv ${c}">${on?"<i></i>":""}${esc(on?r[5]:"MS")} ${esc(r[7])}-${esc(r[8])} · İY ${esc(r[9])}${esc(pt)}</span>`}
 function kupLive(id){const r=(S.canli||[]).find(x=>x[17]===id);if(!r)return"";const p=num(r[18]),v=num(r[19]);if(!(p>=0))return"";
-  return `<div><span class="lv lp">%${esc(fmt(Math.round(p*1000)/10))} · Cash out ≥ ${esc(fmt(v))} €</span></div>`}
+  return `<div><span class="lv lp">%${esc(String(p<0.1?Math.round(p*1000)/10:Math.round(p*100)).replace(".",","))} · Cash out ≥ ${esc(fmt(v))} €</span></div>`}
 async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:AF")).slice(1)}catch(e){S.canli=[]}}
 function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});

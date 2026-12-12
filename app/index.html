@@ -329,6 +329,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .probs .t3{border-color:var(--g3)}.probs .t2{border-color:var(--g2)}.probs .t1{border-color:rgba(255,77,94,.6)}
 .tag.t3{color:#b7f5cc;border-color:var(--g3);box-shadow:0 0 6px rgba(34,197,94,.5)}.tag.t2{color:#ffd6a0;border-color:var(--g2)}.tag.t1{color:#ffb3ba;border-color:rgba(255,77,94,.6)}
 .wkbar{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.wkbar button{flex:none;min-height:40px}.wkbar button[aria-pressed=true]{background:var(--neon);color:#04140a;border-color:var(--neon);font-weight:700}
+.t5r small.xg{display:block;color:var(--neon2);font-variant-numeric:tabular-nums}
 .acard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
 .acard h3{margin:0 0 2px;font-size:22px}.acard .note{margin:0 0 8px}
 .sum4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}.sum4 b{display:block;font-family:"Instrument Serif",sans-serif;font-size:24px;color:var(--neon);overflow-wrap:anywhere}.sum4 span{font-size:12px;color:var(--mute)}
@@ -657,7 +658,7 @@ function renderTop5(){
     const cols=COLS.filter(c=>UZ[c]===k).map(c=>{const l=pool.map(r=>({r,p:pM(r,c,k)})).filter(x=>x.p>=CUT[c]&&allowed(x.r).includes(c)).sort((a,b)=>b.p-a.p).slice(0,5);return [c,l]});
     box.innerHTML=`<div class="t5h t5-${k}"><b>${esc(MOD[k].ad)}</b><small class="t5s">${esc(COLS.filter(c=>UZ[c]===k).map(c=>LBL[c]).join(" · ")||"—")}</small></div>
     <div class="wkbar" role="toolbar" aria-label="Gün"><button data-td="all" aria-pressed="${S.td==="all"}">7 gün</button>${days.map(d=>`<button data-td="${esc(d)}" aria-pressed="${S.td===d}">${esc(d.slice(0,5))}</button>`).join("")}</div>
-    ${cols.map(([c,l])=>`<section class="league mkc t5c" data-k="t5-${k}-${esc(c)}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(LBL[c])}</div></div><div class="t5b">${l.length?l.map((x,i)=>{const r=x.r,key=keyOf(r);return `<div class="t5r" data-key="${esc(key)}" data-m="${esc(c)}"><span class="n">${i+1}</span><span class="t"><b>${esc(r[3])} – ${esc(r[4])}</b><small>${esc(S.td==="all"?r[0].slice(0,5)+" ":"")}${esc(r[1])} · ${esc((LG.find(g=>g[0]===r[2])||[,,r[2]])[2])}</small></span><span class="p">${esc(pct(x.p))}</span>
+    ${cols.map(([c,l])=>`<section class="league mkc t5c" data-k="t5-${k}-${esc(c)}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(LBL[c])}</div></div><div class="t5b">${l.length?l.map((x,i)=>{const r=x.r,key=keyOf(r);return `<div class="t5r" data-key="${esc(key)}" data-m="${esc(c)}"><span class="n">${i+1}</span><span class="t"><b>${esc(r[3])} – ${esc(r[4])}</b><small>${esc(S.td==="all"?r[0].slice(0,5)+" ":"")}${esc(r[1])} · ${esc((LG.find(g=>g[0]===r[2])||[,,r[2]])[2])}</small>${r[12]?`<small class="xg">xG ${esc(r[12])}${isNaN(num(r[11]))?"":" · Σ "+esc(fmt(num(r[11])))}</small>`:""}</span><span class="p">${esc(pct(x.p))}</span>
       <span class="c"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran"><button class="gold sm" data-t5add>Ekle</button></span></div>`}).join(""):`<p class="note mkbos">—</p>`}</div></section>`).join("")}`;
   }
 }

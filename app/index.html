@@ -1119,7 +1119,8 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const grp=(k,ad,l)=>`<section class="league mkc kpc" data-k="${k}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(ad)}</div></div><div class="kpi">${l.map(card).join("")||`<p class="note mkbos">—</p>`}</div></section>`;
   const cv=(m,pz)=>(S.canli||[]).find(x=>x[0]===m&&x[1]===pz);
   const legLost=id=>(sels[id]||[]).some(({r:g})=>g[10]==="Kaybetti"||(cv(g[3],g[4])||[])[10]==="Kaybetti");
-  const legOn=id=>(sels[id]||[]).some(({r:g})=>{const x=cv(g[3],g[4]);return x&&x[4]&&x[4]!=="Baslamadi"&&x[4]!=="Ertelendi"});
+  const legOn=id=>(sels[id]||[]).some(({r:g})=>{if(g[10]==="Kazandi"||g[10]==="Iade")return true;const x=cv(g[3],g[4]);if(x&&x[4]&&x[4]!=="Baslamadi"&&x[4]!=="Ertelendi")return true;
+    const w=(S.week||[]).find(r=>r[0]===g[0]&&`${r[3]} - ${r[4]}`===g[3]);return !!(w&&started(w))});
   const all=kp.slice(1).map((r,i)=>{r.row=i+2;return r}).filter(r=>r[0]).reverse();
   const bek=[],co=[],kaz=[],kay=[],cs=[];
   for(const r of all){if(cash(r)){cs.push(r);continue}if(r[10]==="Acik"){if(legLost(r[0]))kay.push(r);else if(legOn(r[0]))co.push(r);else bek.push(r)}else if(r[10]==="Kaybetti")kay.push(r);else kaz.push(r)}

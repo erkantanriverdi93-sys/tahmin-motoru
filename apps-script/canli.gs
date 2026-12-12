@@ -56,7 +56,18 @@ function veriAl(tani) {
 }
 function tarihStr(d) { return Utilities.formatDate(d, "Europe/Amsterdam", "dd.MM.yyyy"); }
 
+function tetikDakika() {
+  // Yükleyicinin 5 dk'lık tetikleyicisini bir kez 1 dk'ya çevirir.
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty("tetik") === "1dk") return;
+  const fn = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction())[0] || "calis";
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger(fn).timeBased().everyMinutes(1).create();
+  pr.setProperty("tetik", "1dk");
+}
+
 function canliGuncelle() {
+  try { tetikDakika(); } catch (e) {}
   const ss = SpreadsheetApp.openById("1zhu0I4nBjG8A715Z9pykK0kpOP9kgF5an37cay_c43U");
   const gl = ss.getSheetByName("Gunluk");
   const veri = gl.getRange(2, 1, Math.max(1, gl.getLastRow() - 1), 19).getValues();
@@ -66,6 +77,8 @@ function canliGuncelle() {
     const t = r[0] instanceof Date ? tarihStr(r[0]) : String(r[0]);
     if (r[18] && (t === bugun || t === dun) && ESPN[r[2]]) secim.push({ row: i + 2, tarih: t, lig: r[2], mac: String(r[3]), pazar: String(r[4]), sonuc: String(r[10] || "") });
   });
+  if (!secim.some(x => !x.sonuc) && ss.getSheetByName("Canli") && PropertiesService.getScriptProperties().getProperty("bos") === "1") return;
+  PropertiesService.getScriptProperties().setProperty("bos", secim.some(x => !x.sonuc) ? "0" : "1");
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
   const cache = {}, satirlar = [], goruldu = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];

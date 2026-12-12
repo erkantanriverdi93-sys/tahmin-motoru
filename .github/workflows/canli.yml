@@ -1,7 +1,7 @@
 name: Canli skor
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,15 +11,20 @@ concurrency:
 jobs:
   skor:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: ESPN skorlarini cek
-        run: python3 scripts/canli_espn.py /tmp/canli.json
-      - name: canli dalina yaz
+      - name: 30 dk boyunca her dakika ESPN skorlarini cek
         run: |
           mkdir -p /tmp/c && cd /tmp/c && git init -q -b canli
-          cp /tmp/canli.json .
           git config user.name "canli-bot"; git config user.email "actions@users.noreply.github.com"
-          git add canli.json && git commit -qm "canli $(date -u +%H:%M)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" canli
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          ONCEKI=""
+          for i in $(seq 1 30); do
+            python3 "$GITHUB_WORKSPACE/scripts/canli_espn.py" canli.json || true
+            OZ=$(python3 -c "import json,hashlib;d=json.load(open('canli.json'));print(hashlib.md5(json.dumps(d['olaylar']).encode()).hexdigest())" 2>/dev/null || echo x)
+            if [ -s canli.json ] && [ "$OZ" != "$ONCEKI" ]; then
+              git add canli.json && git commit -q --allow-empty -m "canli $(date -u +%H:%M)" && git push -q -f "$URL" canli && ONCEKI="$OZ"
+            fi
+            sleep 55
+          done

@@ -258,7 +258,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .slip h2{margin:0 0 6px;font-size:28px}
 .slip .x{min-height:36px;padding:0 10px}
 .stake{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.kl{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}.kl i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.sum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}.evg{color:var(--neon)}.evm{color:var(--acc)}.evb{color:var(--bad)}
+.gor{display:block;font-size:12px;color:var(--mute)}.gor b{color:var(--ink);font-weight:600}.kl{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}.kl i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.sum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}.evg{color:var(--neon)}.evm{color:var(--acc)}.evb{color:var(--bad)}
 .stake input{width:110px}
 </style>
 <div class="slip" id="slip" hidden role="dialog" aria-label="Kupon">
@@ -676,6 +676,23 @@ function pazarHTML(){
     return `<tr><th>${esc(LBL[c])}</th>${st.map(x=>x.n?`<td class="${x.r>=base+.1?"hi":x.r>=base?"md":"lo"}${x===best?" best":""}">${x===best?"👑 ":""}%${Math.round(100*x.r)}${UZ[c]===x.k?" ★":""}<small>${x.h}/${x.n}</small></td>`:`<td>–${UZ[c]===x.k?" ★":""}</td>`).join("")}<td class="bz">%${Math.round(100*base)}<small>${xs.length}</small></td></tr>`}).join("");
   return `<div class="acard"><h3>Pazar</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th><th>Maç</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+/* Güçlü sanal kupon: Güçlü sınırını geçen her seçim sistem oranıyla (1/p) oynanmış sayılır; piyasa oranıyla (kapanış, yoksa Q) karşılaştırılır */
+function gucluSanalHTML(done){
+  const IX={Atlas:7,Nabiz:8,Kivilcim:9},K={a:"Atlas",b:"Nabiz",c:"Kivilcim"};
+  const xs=done.map(r=>{const m=r[5],u=K[UZ[m]],p=u?num(r[IX[u]]):NaN;return {r,m,p,y:num(r[13]),o:num(r[17])>1?num(r[17]):num(r[16])}}).filter(x=>GUCLU[x.m]&&x.p>=GUCLU[x.m]);
+  if(!xs.length)return "";
+  const h=xs.filter(x=>x.y===1).length,od=xs.filter(x=>x.o>1),adil=xs.reduce((a,x)=>a+1/x.p,0)/xs.length;
+  const pi=od.length?od.reduce((a,x)=>a+x.o,0)/od.length:NaN,fark=od.length?od.reduce((a,x)=>a+(x.o*x.p-1),0)/od.length:NaN;
+  const netS=xs.reduce((a,x)=>a+(x.y===1?10*(1/x.p-1):-10),0),netP=od.reduce((a,x)=>a+(x.y===1?10*(x.o-1):-10),0);
+  const c=v=>isNaN(v)?"":v>=0?"evg":"evb",sg=v=>isNaN(v)?"–":(v>=0?"+":"")+fmt(v,0);
+  return `<div class="acard"><h3>💪 Güçlü</h3><div class="sum sum2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+   <div><b>%${Math.round(100*h/xs.length)}</b><span>${h}/${xs.length}</span></div>
+   <div><b>@${fmt(adil)}</b><span>Sistem</span></div>
+   <div><b>${isNaN(pi)?"–":"@"+fmt(pi)}</b><span>Piyasa${od.length?` (${od.length})`:""}</span></div>
+   <div><b class="${c(fark)}">${isNaN(fark)?"–":(fark>=0?"+":"")+Math.round(100*fark)+"%"}</b><span>Fark</span></div>
+   <div><b class="${c(netS)}">${sg(netS)} €</b><span>Sistem oranıyla</span></div>
+   <div><b class="${c(netP)}">${od.length?sg(netP)+" €":"–"}</b><span>Piyasa oranıyla</span></div></div></div>`;
+}
 function renderSistem(){
   const box=$("sistem"),all=(S.ss||[]).slice(1).filter(r=>r[1]&&r[5]);
   if(!all.length){$("sybar").innerHTML="";box.innerHTML=picksHTML()||`<p class="msg">Kayıt yok.</p>`;return}
@@ -692,6 +709,7 @@ function renderSistem(){
   <div class="acard sys3">${sys.map(x=>`<div class="${lead[1]&&x===lead?"lead":""}"><b>${x[1]?"%"+Math.round(100*x[2]/x[1]):"–"}</b><span>${esc(x[0])}${lead[1]&&x===lead?" 👑":""}</span><small>${x[2]}/${x[1]}</small></div>`).join("")}</div>
   ${wait?`<p class="note" style="text-align:center">${wait} seçim sonuç bekliyor</p>`:""}
   ${simHTML(done)}
+  ${gucluSanalHTML(done)}
   <div class="acard"><h3>Renk</h3>${tiers.map(x=>barRow(x[0],x[1],x[2])).join("")}</div>
   ${pazarHTML()}
   <div class="acard"><h3>Günler</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th></tr></thead><tbody>${days.map(d=>{const xs=done.filter(r=>r[1]===d);return `<tr><th>${esc(d.slice(0,5))}</th>${xs.length?cell(xs,10)+cell(xs,11)+cell(xs,12):`<td colspan="3">bekliyor</td>`}</tr>`}).join("")}</tbody></table></div>`;
@@ -793,7 +811,7 @@ function renderGuclu(){
   $("matches").innerHTML=`<section class="league"><div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(L0.length))}</span><div class="nm">💪 Güçlü</div></div>`+
     L0.map(({r,m},i)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]);return `<div class="mr ${ledOf(r,m)}${i===0?" top1":""}" data-i="${i}">
       <span class="rk">${i+1}</span>
-      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${esc(LBL[m])} · ${esc(r[1])} · ${esc(L?L[2]:r[2])} · @${esc(fmt(minOddEV(p)))}</span></div>
+      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${esc(LBL[m])} · ${esc(r[1])} · ${esc(L?L[2]:r[2])}</span><span class="gor"><b>@${esc(fmt(1/p))}</b> · en az @${esc(fmt(minOddEV(p)))}</span></div>
       <div class="pp">${esc(pct(p))}</div>
       <div class="ctl"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran" data-f="odd"><span class="verdict v-no" hidden></span><label class="up sm">📷 Oran<input type="file" accept="image/*" multiple data-act="rowimg"></label><button class="gold" data-act="mk-add">Kupona ekle</button><span class="st note"></span></div>
     </div>`}).join("")+`</section>`;

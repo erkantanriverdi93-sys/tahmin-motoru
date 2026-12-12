@@ -6,6 +6,8 @@
   python -m tahmin ogren   --veri DATA --cikti ogrenme.json   (kendini yenileme; ~2 dk)
   python -m tahmin backtest --veri DATA --cikti bt/
   python -m tahmin rapor   --tahminler isabet.csv [--ayarlar ayar.json]   (en çok yanılınan 3 durum)
+  python -m tahmin denetim --tahminler isabet.csv [--ayarlar ayar.json] [--onceki denetim.json] --cikti denetim.json
+  (hafta komutuna --denetim denetim.json verilirse düzeltmeler uygulanır)
 """
 import argparse
 import json
@@ -20,6 +22,8 @@ from .konsey import zayif_ligler
 from .ogrenme import kaydet, ogren
 from .ogrenme import yukle as ogrenme_yukle
 from .sheet import ayar_oku, ayar_yaz, fikstur_oku, hafta_hesapla
+from .denetim import denetle
+from .denetim import yukle as denetim_yukle
 from .veri import fikstur_oranlari, hepsini_oku, indir
 
 SEZONLAR = ["2324", "2425", "2526", "2627"]
@@ -27,13 +31,15 @@ SEZONLAR = ["2324", "2425", "2526", "2627"]
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tahmin")
-    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest", "rapor"])
+    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest", "rapor", "denetim"])
     ap.add_argument("--veri", type=Path)
     ap.add_argument("--fikstur", type=Path)
     ap.add_argument("--ayarlar", type=Path)
     ap.add_argument("--tahminler", type=Path)
     ap.add_argument("--ogrenme", type=Path, help="ogren komutunun çıktısı (ogrenme.json)")
     ap.add_argument("--isabet", type=Path, help="Isabet CSV (lig,y,oran,secildi): zayıf ligleri gizler")
+    ap.add_argument("--denetim", type=Path, help="denetim.json: denetim biriminin düzeltmeleri")
+    ap.add_argument("--onceki", type=Path, help="önceki denetim.json")
     ap.add_argument("--cikti", type=Path)
     ap.add_argument("--sezonlar", default=",".join(SEZONLAR))
     a = ap.parse_args(argv)
@@ -49,7 +55,8 @@ def main(argv=None):
         except Exception as e:  # ağ yoksa piyasasız devam
             print("piyasa oranlari alinamadi:", e)
             oranlar = {}
-        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif, og, oranlar)
+        tablo, oneriler = hafta_hesapla(hepsini_oku(a.veri), fikstur_oku(a.fikstur), ayar_oku(a.ayarlar), zayif, og, oranlar,
+                                         denetim_yukle(a.denetim))
         tablo.to_csv(a.cikti / "hafta_L_AN.csv", index=False)
         (a.cikti / "oneriler.json").write_text(json.dumps(oneriler, ensure_ascii=False, indent=1))
         print(f"{len(tablo)} satir, {len(oneriler)} oneri -> {a.cikti}")
@@ -68,6 +75,11 @@ def main(argv=None):
         from .rapor import neden_tutmadi
         satirlar = neden_tutmadi(pd.read_csv(a.tahminler), ayar_oku(a.ayarlar))
         print("\n".join(satirlar) if satirlar else "belirgin hata yok")
+    elif a.komut == "denetim":
+        onceki = json.loads(a.onceki.read_text()) if a.onceki and a.onceki.exists() else None
+        sonuc = denetle(pd.read_csv(a.tahminler), onceki, ayar_oku(a.ayarlar))
+        a.cikti.write_text(json.dumps(sonuc, ensure_ascii=False, indent=1))
+        print("\n".join(sonuc["bulgular"]))
     elif a.komut == "backtest":
         a.cikti.mkdir(parents=True, exist_ok=True)
         t = bt.tahminler(hepsini_oku(a.veri), "2024-07-01")

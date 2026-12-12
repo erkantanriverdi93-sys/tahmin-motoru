@@ -53,3 +53,10 @@ Backtest 11.2024–12.2026 (11 lig):
 | MS 4.5 Üst uzman (Nabız ≥ .24) isabet | %21,8 (1300) | %26,2 (645) |
 | İY 1.5 Üst uzman (Nabız ≥ .42) isabet | %40,2 (1921) | %40,9 (1367) |
 | Atlas MS 2.5 Üst ≥ .71 isabet | %69,5 (637) | %73,4 (248) |
+
+## Denetim birimi (12.12.2026)
+
+Haftalık denetim 11.2024–12.2026 boyunca geriye dönük çalıştırıldı (her hafta son 8 hafta denetlenir, düzeltme sonraki haftaya uygulanır).
+
+- Normal veri: Brier değişimi ±0,0003 içinde. Kalibre sistemlere dokunmuyor.
+- Yapay hata (Atlas MS 2.5 Üst +8 puan iyimser): Brier .2456 → .2428. Hata bulunup sınırlı adımlarla düzeltildi (ideal .2412).

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .denetim import uygula as denetim_uygula
+
 from .isimler import lig_esle, takim_esle
 from .ust_model import UST_PAZARLAR
 from .kupa import kupa_mi, kupa_tahmin, takim_bul
@@ -72,7 +74,7 @@ def _satir_doldur(satir: dict, olas: dict, xg, satir_piyasa: bool, kupa: bool = 
 
 def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
                   zayif: set[str] | None = None, ogrenme: dict | None = None,
-                  oranlar: dict | None = None) -> tuple[pd.DataFrame, list]:
+                  oranlar: dict | None = None, denetim: dict | None = None) -> tuple[pd.DataFrame, list]:
     """fikstur: Tarih, Saat, Lig, Ev Sahibi, Deplasman (Sheet Hafta A–E).
     zayif: önerisi gizlenecek ligler (Sheet'teki lig adlarıyla).
     ogrenme: ogrenme.ogren/yukle çıktısı; lig bazında sistem ayarları ve hata düzeltmesi uygulanır.
@@ -118,12 +120,14 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
         p_piy = piyasa_olasiligi(*o25) if o25 else None
         olas = motor.tahmin(ev, dep, p_piy)
         satir_piyasa = p_piy is not None
-        if ogrenme:
-            d = ogrenme["duzeltici"]
+        if ogrenme or denetim:
+            d = ogrenme["duzeltici"] if ogrenme else None
             for m, o in olas.items():
                 if o:
                     for p in HAFTA_PAZARLAR:
-                        o[p] = d.uygula(m, p, lig, o[p])
+                        if d:
+                            o[p] = d.uygula(m, p, lig, o[p])
+                        o[p] = denetim_uygula(denetim, m, p, lig, o[p])
                     o["KG Yok"] = 1 - o["KG Var"]
         xg = motor.modeller["Atlas"].lambdalar(ev, dep)
         _satir_doldur(satir, olas, xg, satir_piyasa)

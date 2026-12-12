@@ -217,6 +217,56 @@ function kuponDegerleri(ss, veri, ihtimal) {
   return out;
 }
 
+// Gece 23:30'dan sonra, maçlar bitince bir kez: günün özeti bildirimi
+const BASE = ["KG Var", "IY 1.5 Ust", "IY 2.5 Ust", "MS 2.5 Ust", "MS 3.5 Ust", "MS 4.5 Ust", "MS 5.5 Ust", "MS 6.5 Ust"];
+const OFF = { a: 14, b: 22, c: 31 }, UCOL = { "IY 2.5 Ust": 40, "MS 2.5 Ust": 41, "MS 4.5 Ust": 42 };
+const GUCLU = { "KG Var": .628, "KG Yok": .65, "IY 1.5 Ust": .471, "IY 2.5 Ust": .212, "MS 2.5 Ust": .678, "MS 3.5 Ust": .488, "MS 4.5 Ust": .312, "MS 5.5 Ust": .174, "MS 6.5 Ust": .087 };
+function pSis(r, m, k) {
+  if (m === "KG Yok") { const v = pSis(r, "KG Var", k); return isNaN(v) ? NaN : 1 - v; }
+  const i = BASE.indexOf(m); return i < 0 ? NaN : parseFloat(r[OFF[k] + i]);
+}
+function sonucHesap(m, e) {
+  const hs = e.h.g, as = e.a.g, line = parseFloat((m.match(/(\d\.5)/) || [])[1]);
+  if (m === "KG Var") return hs > 0 && as > 0 ? 1 : 0;
+  if (m === "KG Yok") return hs > 0 && as > 0 ? 0 : 1;
+  if (m.indexOf("IY") === 0) return (e.iy || 0) > line ? 1 : 0;
+  return hs + as > line ? 1 : 0;
+}
+function gunOzeti(ss, now, bugun, tani) {
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty("ozet") === bugun || Number(Utilities.formatDate(now, "Europe/Amsterdam", "HHmm")) < 2330) return;
+  const ma = ss.getSheetByName("Model Ayarlari"), UZ = {}, CUT = {}, K = { Atlas: "a", Nabiz: "b", Kivilcim: "c" };
+  if (ma) ma.getRange(2, 1, Math.max(1, ma.getLastRow() - 1), 3).getValues().forEach(x => { if (K[x[1]]) UZ[x[0]] = K[x[1]]; const t = parseFloat(x[2]); if (t > 0 && t < 1) CUT[x[0]] = t; });
+  const sh = ss.getSheetByName("Hafta");
+  const rows = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 43).getValues().filter(r => (r[0] instanceof Date ? tarihStr(r[0]) : String(r[0])) === bugun && ESPN[r[2]]);
+  const sonuc = r => { const e = eslestir(veriAl(tani).filter(x => x.lig === ESPN[r[2]]), String(r[3]), String(r[4])); return e && e.completed ? e : null; };
+  const say = { g: [0, 0], a: [0, 0], b: [0, 0], c: [0, 0] };
+  const ekle = (k, m, r) => { const e = sonuc(r); if (!e) return; say[k][1]++; say[k][0] += sonucHesap(m, e); };
+  // Uygulamanın Canlı sekmesinde gösterdiği liste varsa onu kullan (aynı seçimler)
+  const gs = ss.getSheetByName("Gunun Secimleri");
+  const kayit = gs ? gs.getRange(2, 1, Math.max(1, gs.getLastRow() - 1), 5).getValues().filter(x => String(x[0]) === bugun) : [];
+  if (kayit.length) {
+    kayit.forEach(x => { const r = rows.find(y => String(y[3]) === String(x[2]) && String(y[4]) === String(x[3])); if (r && say[x[1]]) ekle(x[1], String(x[4]), r); });
+  } else Object.keys(CUT).forEach(m => {
+    const k = UZ[m]; if (!k) return;
+    rows.map(r => ({ r, p: pSis(r, m, k) })).filter(x => x.p >= CUT[m]).sort((a, b) => b.p - a.p).slice(0, 5).forEach(x => ekle(k, m, x.r));
+    rows.forEach(r => {
+      const u = UCOL[m] !== undefined ? parseFloat(r[UCOL[m]]) : NaN, p = isNaN(u) ? pSis(r, m, k) : u;
+      if (GUCLU[m] && p >= GUCLU[m] && ["a", "b", "c"].some(j => pSis(r, m, j) >= CUT[m])) ekle("g", m, r);
+    });
+  });
+  if (!say.g[1] && !say.a[1] && !say.b[1] && !say.c[1]) return;
+  const f = x => x[1] ? `${x[0]}/${x[1]}` : "–";
+  let msg = `💪 Güçlü ${f(say.g)} · Atlas ${f(say.a)} · Nabız ${f(say.b)} · Kıvılcım ${f(say.c)}`;
+  const ks = ss.getSheetByName("Kuponlar");
+  if (ks) ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 13).getValues().forEach(r => {
+    const t = r[1] instanceof Date ? tarihStr(r[1]) : String(r[1]);
+    if (t === bugun && r[0]) msg += `\n${r[0]}: ${r[10] === "Kazandi" ? "✅ kazandı" : r[10] === "Kaybetti" ? "❌ kaybetti" : r[10]} (${Number(r[12]) >= 0 ? "+" : ""}${Number(r[12] || 0).toFixed(2)} €)`;
+  });
+  bildir(`📊 Günün özeti ${bugun.slice(0, 5)}`, msg, 3);
+  pr.setProperty("ozet", bugun);
+}
+
 function canliGuncelle() {
   try { tetikDakika(); } catch (e) {}
   const ss = SpreadsheetApp.openById("1zhu0I4nBjG8A715Z9pykK0kpOP9kgF5an37cay_c43U");
@@ -229,9 +279,11 @@ function canliGuncelle() {
     if (r[18] && (t === bugun || t === dun) && ESPN[r[2]]) secim.push({ row: i + 2, tarih: t, lig: r[2], mac: String(r[3]), pazar: String(r[4]), sonuc: String(r[10] || ""), model: yuzde(r[5]), id: String(r[18]) });
   });
   const hf = haftaOku(ss);
+  try { gunOzeti(ss, now, bugun, []); } catch (e) {}
   const pr0 = PropertiesService.getScriptProperties();
   if (!aktifMi(hf.satir, now) && pr0.getProperty("bos") === "1" && ss.getSheetByName("Canli")) return;
   pr0.setProperty("bos", aktifMi(hf.satir, now) ? "0" : "1");
+  if (!ss.getSheetByName("Gunun Secimleri")) ss.insertSheet("Gunun Secimleri").getRange(1, 1, 1, 5).setValues([["Tarih", "Liste", "Ev", "Dep", "Pazar"]]);
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
   const xg = hf.xg, ihtimal = {};

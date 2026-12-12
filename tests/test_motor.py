@@ -315,3 +315,13 @@ def test_tac_kurali_uzman_degistirir():
     a.uzman["IY 1.5 Ust"] = "Atlas"
     yeni, log = guncelle(d, a)
     assert yeni.uzman["IY 1.5 Ust"] == "Nabiz"
+
+
+def test_sut_tabanli_xg(tmp_path):
+    from tahmin.veri import csv_oku
+    p = tmp_path / "E0_2627.csv"
+    p.write_text("Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,HS,AS,HST,AST\n"
+                 "E0,01/09/2026,A,B,2,1,1,0,15,8,6,3\n", encoding="utf-8")
+    d = csv_oku(p)
+    assert abs(d.evxg.iloc[0] - (0.34 * 6 - 0.017 * 9)) < 1e-9
+    assert abs(d.depxg.iloc[0] - (0.34 * 3 - 0.017 * 5)) < 1e-9

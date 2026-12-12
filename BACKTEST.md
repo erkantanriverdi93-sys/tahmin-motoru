@@ -37,3 +37,19 @@ Piyasa (ortalama oranlardan) MS 2.5 Üst Brier: .2393, yani bahisçi modellerden
 ## Renk
 
 - Yeşil %36,9, turuncu %34,2, kırmızı %32,3 isabet (tüm pazarlar karışık).
+
+## Şut tabanlı xG (12.12.2026)
+
+football-data CSV'lerindeki şut ve isabetli şut sütunlarıyla maç başı xG tahmini (isabetli şut ×0,34, isabetsiz ×−0,017) Atlas ve Nabız'a %70 ağırlıkla girdi. Kıvılcım bilerek ham golde kaldı.
+Backtest 11.2024–12.2026 (11 lig):
+
+| | Önce | Sonra |
+|---|---|---|
+| Atlas MS 2.5 Üst Brier | .2513 | .2467 |
+| Nabız MS 2.5 Üst Brier | .2500 | .2461 |
+| Atlas MS 3.5 Üst Brier | .2136 | .2094 |
+| MS 2.5 Üst uzman (Atlas ≥ .60) isabet | %61,5 (2161) | %64,4 (1485) |
+| MS 3.5 Üst uzman (Atlas ≥ .40) isabet | %40,5 (1741) | %45,5 (1095) |
+| MS 4.5 Üst uzman (Nabız ≥ .24) isabet | %21,8 (1300) | %26,2 (645) |
+| İY 1.5 Üst uzman (Nabız ≥ .42) isabet | %40,2 (1921) | %40,9 (1367) |
+| Atlas MS 2.5 Üst ≥ .71 isabet | %69,5 (637) | %73,4 (248) |

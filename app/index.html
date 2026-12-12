@@ -766,8 +766,8 @@ function renderMatches(rows){
     return `<button aria-pressed="${ds===S.day}" data-day="${ds}">${n?`<span class="cnt">${n}</span>`:""}<small>${ds===TODAY?"Bugün":t.getTime()===tmrw.getTime()?"Yarın":esc(t.toLocaleDateString("tr-TR",{weekday:"short"}))}</small><b>${pad(t.getDate())}.${pad(t.getMonth()+1)}</b></button>`}).join("");
   requestAnimationFrame(()=>{const b=$("days").querySelector('[aria-pressed="true"]');if(b)b.scrollIntoView({inline:"center",block:"nearest"})});
   const dl=dayList();
-  $("mkbar").innerHTML=`<button aria-pressed="${S.mk==="fix"}" data-mk="fix">Fikstür<small>${dl.length}</small></button>`+COLS.map(m=>`<button aria-pressed="${S.mk===m}" data-mk="${esc(m)}">${esc(LBL[m])}<small>${dl.filter(r=>inList(r,m)).length}</small></button>`).join("");
-  $("filters").hidden=S.mk!=="fix";$("mktools").hidden=S.mk==="fix";
+  $("mkbar").innerHTML=`<button aria-pressed="${S.mk==="fix"}" data-mk="fix">Fikstür<small>${dl.length}</small></button><button aria-pressed="${S.mk==="guclu"}" data-mk="guclu">💪 Güçlü<small>${gucluList(dl).length}</small></button>`+COLS.map(m=>`<button aria-pressed="${S.mk===m}" data-mk="${esc(m)}">${esc(LBL[m])}<small>${dl.filter(r=>inList(r,m)).length}</small></button>`).join("");
+  $("filters").hidden=S.mk!=="fix";$("mktools").hidden=S.mk==="fix"||S.mk==="guclu";
   if(S.mk!=="fix")return renderMarket();
   let list=dl;
   if(S.filter==="fav")list=list.filter(r=>S.fav[keyOf(r)]);
@@ -782,7 +782,24 @@ function renderMatches(rows){
     ${g.items.map(i=>{const {r,mk}=S.matches[i],fav=!!S.fav[keyOf(r)];
       return `<div class="match${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false"><span class="t">${esc(r[1])}</span><span class="h">${esc(r[3])}</span><span class="v">v</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="${fav}" aria-label="Takip et">${STAR}</button>${mk.length||r[5]==="Evet"?`<div class="tags">${r[5]==="Evet"?'<span class="tag pri">Öncelikli</span>':""}${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}${mk.length>3?`<span class="tag">+${mk.length-3}</span>`:""}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")}</section>`}).join("");
 }
+/* Güçlü: her pazarda geçmişte en çok tutan dilim (uzman seçimlerinin en emin %25'i, 08.2025–12.2026 testi) */
+const GUCLU={"KG Var":.628,"KG Yok":.65,"IY 1.5 Ust":.471,"IY 2.5 Ust":.212,"MS 2.5 Ust":.678,"MS 3.5 Ust":.488,"MS 4.5 Ust":.312,"MS 5.5 Ust":.174,"MS 6.5 Ust":.087};
+const gucluList=rows=>rows.flatMap(r=>(S.badLg&&S.badLg.has(r[2]))||started(r)?[]:COLS.filter(m=>GUCLU[m]&&inList(r,m)&&!frozen(r,m)&&pOf(r,m)>=GUCLU[m]).map(m=>({r,m,s:(pOf(r,m)-GUCLU[m])/GUCLU[m]+pickers(r,m).length*.05}))).sort((a,b)=>b.s-a.s);
+const rowMk=i=>(S.matches[i]&&S.matches[i].mk[0])||S.mk;
+function renderGuclu(){
+  const L0=gucluList(dayList());S.matches=L0.map(x=>({r:x.r,mk:[x.m],img:null,odds:null}));
+  if(!L0.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent=!dayList().length?"Maç yok.":"Uygun maç yok.";$("matches").innerHTML="";return}
+  $("bugunMsg").style.display="none";
+  $("matches").innerHTML=`<section class="league"><div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(L0.length))}</span><div class="nm">💪 Güçlü</div></div>`+
+    L0.map(({r,m},i)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]);return `<div class="mr ${ledOf(r,m)}${i===0?" top1":""}" data-i="${i}">
+      <span class="rk">${i+1}</span>
+      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${esc(LBL[m])} · ${esc(r[1])} · ${esc(L?L[2]:r[2])} · @${esc(fmt(minOddEV(p)))}</span></div>
+      <div class="pp">${esc(pct(p))}</div>
+      <div class="ctl"><input type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="Oran" aria-label="Oran" data-f="odd"><span class="verdict v-no" hidden></span><label class="up sm">📷 Oran<input type="file" accept="image/*" multiple data-act="rowimg"></label><button class="gold" data-act="mk-add">Kupona ekle</button><span class="st note"></span></div>
+    </div>`}).join("")+`</section>`;
+}
 function renderMarket(){
+  if(S.mk==="guclu")return renderGuclu();
   const m=S.mk,list=dayList().filter(r=>inList(r,m)&&!(S.badLg&&S.badLg.has(r[2]))).sort((a,b)=>(pickers(b,m).length-pickers(a,m).length)||(split(a,m)-split(b,m))||(pOf(b,m)-pOf(a,m)));
   list.push(...dayList().filter(r=>frozen(r,m)&&pickers(r,m).length&&!(S.badLg&&S.badLg.has(r[2]))).sort((a,b)=>pOf(b,m)-pOf(a,m)));
   S.matches=list.map(r=>({r,mk:[m],img:null,odds:null}));
@@ -798,7 +815,7 @@ function renderMarket(){
 }
 function oddsVote(r,m,o){const u=UZ[m];if(u&&!isNaN(pM(r,m,u))){const pu=pM(r,m,u);if(evOf(pu,o)<0.05)return {n:0,tot:3,need:minOddEV(pu),ev:evOf(pu,o)};const n=["a","b","c"].filter(k=>!isNaN(pM(r,m,k))&&evOf(pM(r,m,k),o)>=0.05).length;return {n,tot:3,need:minOddEV(pu),ev:evOf(pu,o)}}const ks=["a","b","c"].filter(k=>!isNaN(pM(r,m,k)));const ev=ks.map(k=>evOf(pM(r,m,k),o));const n=ev.filter(x=>x>=0.05).length;const mins=ks.map(k=>minOddEV(pM(r,m,k))).sort((x,y)=>x-y);return {n,tot:ks.length,need:mins[Math.min(1,mins.length-1)],ev:evOf(pOf(r,m),o)}}
 function setVerdict(box,p,o){const v=box.querySelector(".verdict");box.classList.remove("o3","o2","o1");if(!(o>1)){v.hidden=true;return}
-  const i=+box.dataset.i,m=S.matches[i],mk=S.mk,x=oddsVote(m.r,mk,o);v.hidden=false;
+  const i=+box.dataset.i,m=S.matches[i],mk=rowMk(i),x=oddsVote(m.r,mk,o);v.hidden=false;
   const c=x.n>=3?"o3":x.n===2?"o2":"o1";box.classList.add(c);
   v.className="verdict "+(x.n>=3?"v-yes":x.n===2?"v-mid":"v-no");
   v.textContent=x.n>=2?`Oyna @${fmt(o)}`:`En az @${fmt(x.need)}`}
@@ -821,10 +838,10 @@ $("days").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if
 $("mkbar").addEventListener("click",e=>{const b=e.target.closest("[data-mk]");if(!b)return;S.mk=b.dataset.mk;$("mkImgSt").textContent="";renderMatches(null)});
 $("filters").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;S.filter=b.dataset.f;for(const x of $("filters").children)x.setAttribute("aria-pressed",x===b);renderMatches(null)});
 $("matches").addEventListener("keydown",e=>{const row=e.target.closest(".match");if(row&&e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggle(+row.dataset.i)}});
-$("matches").addEventListener("input",e=>{const mr=e.target.closest(".mr");if(!mr||!e.target.matches('[data-f="odd"]'))return;setVerdict(mr,pOf(S.matches[+mr.dataset.i].r,S.mk),num(e.target.value))});
+$("matches").addEventListener("input",e=>{const mr=e.target.closest(".mr");if(!mr||!e.target.matches('[data-f="odd"]'))return;setVerdict(mr,pOf(S.matches[+mr.dataset.i].r,rowMk(+mr.dataset.i)),num(e.target.value))});
 $("matches").addEventListener("change",async e=>{
   if(e.target.matches('[data-act="rowimg"]')){const mr=e.target.closest(".mr"),fs=[...(e.target.files||[])];if(!mr||!fs.length)return;
-    const m=S.matches[+mr.dataset.i],st=mr.querySelector(".st"),mk=S.mk;m.img=fs;
+    const m=S.matches[+mr.dataset.i],st=mr.querySelector(".st"),mk=rowMk(+mr.dataset.i);m.img=fs;
     if(!sample){st.textContent="Claude'a sorma izni bu görünümde yok.";return}
     st.textContent="Oran okunuyor…";
     try{const b=await readOdds(m);const o=m.odds[mk];
@@ -843,7 +860,7 @@ $("matches").addEventListener("click",e=>{
   if(sb){const r=S.matches[+sb.dataset.star].r,k=keyOf(r);const on=!S.fav[k];if(on)S.fav[k]=1;else delete S.fav[k];saveFav();appendRows("Favoriler","E",[[nowTs(),r[0],`${r[3]} - ${r[4]}`,r[2],on?"Eklendi":"Cikarildi"]]);sb.setAttribute("aria-pressed",!!S.fav[k]);return}
   const b=e.target.closest("button");
   const mr=e.target.closest(".mr");
-  if(mr&&b&&b.dataset.act==="mk-add"){const m=S.matches[+mr.dataset.i],o=num(mr.querySelector('[data-f="odd"]').value);mr.querySelector(".st").textContent=addPick(m,S.mk,o,{tahmin:pOf(m.r,S.mk)});return}
+  if(mr&&b&&b.dataset.act==="mk-add"){const m=S.matches[+mr.dataset.i],o=num(mr.querySelector('[data-f="odd"]').value);const mk=rowMk(+mr.dataset.i);mr.querySelector(".st").textContent=addPick(m,mk,o,{tahmin:pOf(m.r,mk)});return}
   const row=e.target.closest(".match");if(row){toggle(+row.dataset.i);return}
   const det=e.target.closest(".det");if(!det||!b)return;
   const m=S.matches[+det.dataset.i];

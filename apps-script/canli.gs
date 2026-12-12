@@ -1,6 +1,6 @@
 /**
  * Maç Bülteni – canlı skor (Google Apps Script, Sheet'e bağlı)
- * Kurulum: Uzantılar > Apps Script > bu kodu yapıştır > kaydet > "kur" fonksiyonunu bir kez çalıştır.
+ * Kurulum: script.google.com > Yeni proje > bu kodu yapıştır > kaydet > "kur" fonksiyonunu bir kez çalıştır.
  * Her 5 dakikada açık kupon seçimlerinin skorunu ESPN'den alır, "Canli" sekmesine yazar,
  * maç bitince Gunluk!K (Sonuc) boşsa Kazandi/Kaybetti yazar.
  */
@@ -46,7 +46,7 @@ function benzer(a, b) {
 function tarihStr(d) { return Utilities.formatDate(d, "Europe/Amsterdam", "dd.MM.yyyy"); }
 
 function canliGuncelle() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.openById("1zhu0I4nBjG8A715Z9pykK0kpOP9kgF5an37cay_c43U");
   const gl = ss.getSheetByName("Gunluk");
   const veri = gl.getRange(2, 1, Math.max(1, gl.getLastRow() - 1), 19).getValues();
   const now = new Date(), bugun = tarihStr(now), dun = tarihStr(new Date(now.getTime() - 864e5));

@@ -19,6 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NTFY: ${{ secrets.NTFY }}
+          LISTE: ${{ secrets.LISTE }}
         run: |
           mkdir -p /tmp/c && cd /tmp/c && git init -q -b canli
           git config user.name "canli-bot"; git config user.email "actions@users.noreply.github.com"

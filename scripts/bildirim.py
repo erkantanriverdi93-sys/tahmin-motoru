@@ -23,10 +23,21 @@ def gonder(konu, baslik, mesaj, oncelik=4):
 
 
 def liste_al(konu, durum):
-    """Kupon maç listesini en fazla dakikada bir ntfy'den okur."""
+    """Kupon maç listesini en fazla dakikada bir okur: önce LISTE (web'de yayınlanan CSV), yoksa ntfy."""
     if time.time() - durum.get("liste_t", 0) < 60:
         return durum.get("liste", [])
     durum["liste_t"] = time.time()
+    url = os.environ.get("LISTE", "").strip()
+    if url:
+        try:
+            import csv, io
+            req = urllib.request.Request(url + ("&" if "?" in url else "?") + f"t={int(time.time())}", headers={"User-Agent": "tahmin-motoru"})
+            satir = list(csv.DictReader(io.StringIO(urllib.request.urlopen(req, timeout=15).read().decode("utf-8"))))
+            durum["liste"] = [{"id": r.get("id", ""), "mac": r.get("mac", ""), "pazar": r.get("pazar", "")} for r in satir if r.get("id")]
+            durum["liste_n"] = f"csv {len(satir)}"
+            return durum["liste"]
+        except Exception as e:  # noqa: BLE001
+            durum["liste_hata"] = "csv " + type(e).__name__
     try:
         req = urllib.request.Request(f"https://ntfy.sh/{konu}-liste/json?poll=1&since=24h", headers={"User-Agent": "tahmin-motoru"})
         satirlar = urllib.request.urlopen(req, timeout=10).read().decode().strip().splitlines()

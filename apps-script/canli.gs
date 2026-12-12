@@ -344,6 +344,11 @@ function canliGuncelle() {
       if (kod === 200) { prl.setProperty("liste_h", js); prl.setProperty("liste_t", String(Date.now())); }
     }
     tani.push("liste " + liste.length + " · ntfy " + (prl.getProperty("liste_kod") || "-"));
+    // Aynı liste "Bildirim Liste" sekmesine de yazılır (web'de CSV olarak yayınlanırsa GitHub buradan okur)
+    let bl = ss.getSheetByName("Bildirim Liste");
+    if (!bl) bl = ss.insertSheet("Bildirim Liste");
+    const lv = [["id", "mac", "pazar"]].concat(liste.map(x => [x.id, x.mac, x.pazar]));
+    if (prl.getProperty("bl_h") !== js) { bl.clearContents(); bl.getRange(1, 1, lv.length, 3).setValues(lv); prl.setProperty("bl_h", js); }
   } catch (e) { tani.push("liste hata " + e); }
   const kup = kuponDegerleri(ss, veri, ihtimal);
   const maclar = [];

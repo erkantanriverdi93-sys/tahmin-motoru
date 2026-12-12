@@ -185,8 +185,8 @@ function kuponDegerleri(ss, veri, ihtimal) {
   const ks = ss.getSheetByName("Kuponlar"), out = [];
   if (!ks) return out;
   const pr = PropertiesService.getScriptProperties();
-  ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 11).getValues().forEach(r => {
-    const id = String(r[0] || ""); if (!id) return;
+  ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 15).getValues().forEach(r => {
+    const id = String(r[0] || ""); if (!id || (r[14] !== "" && r[14] !== null)) return;
     const bacak = []; veri.forEach((g, i) => { if (String(g[18]) === id) bacak.push({ row: i + 2, g }); });
     if (!bacak.length) return;
     let p = 1, kalan = 0, bilinmeyen = 0;
@@ -259,8 +259,9 @@ function gunOzeti(ss, now, bugun, tani) {
   const f = x => x[1] ? `${x[0]}/${x[1]}` : "–";
   let msg = `💪 Güçlü ${f(say.g)} · Atlas ${f(say.a)} · Nabız ${f(say.b)} · Kıvılcım ${f(say.c)}`;
   const ks = ss.getSheetByName("Kuponlar");
-  if (ks) ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 13).getValues().forEach(r => {
+  if (ks) ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 15).getValues().forEach(r => {
     const t = r[1] instanceof Date ? tarihStr(r[1]) : String(r[1]);
+    if (t === bugun && r[0] && r[14] !== "" && r[14] !== null) { const n = Number(r[14]) - Number(r[5]); msg += `\n${r[0]}: 💸 cash out (${n >= 0 ? "+" : ""}${n.toFixed(2)} €)`; return; }
     if (t === bugun && r[0]) msg += `\n${r[0]}: ${r[10] === "Kazandi" ? "✅ kazandı" : r[10] === "Kaybetti" ? "❌ kaybetti" : r[10]} (${Number(r[12]) >= 0 ? "+" : ""}${Number(r[12] || 0).toFixed(2)} €)`;
   });
   bildir(`📊 Günün özeti ${bugun.slice(0, 5)}`, msg, 3);

@@ -504,7 +504,7 @@ async function load(full=true,quiet=false){S.lastLoad=Date.now();const sy=window
   try{
     const [oz,hf,gl,kp,fx,du,is,orn,fv,sc,ss,al,hw,ma]=await Promise.all([get("Ozet!A1:C22"),full?get("Hafta!A1:AQ1000"):null,get("Gunluk!A1:S"),get("Kuponlar!A1:N"),full?get("Fikstur!A1:G6000"):null,full?get("Durum!A1:B20"):null,full?get("Isabet!A1:Q20000").catch(()=>[]):null,full?get("Oranlar!A1:M20000").catch(()=>[]):null,full?get("Favoriler!A1:E10000").catch(()=>[]):null,full?get("Secimlerim!A1:L10000").catch(()=>[]):null,full?get("'Sistem Secimleri'!A1:R30000").catch(()=>[]):null,full?get("Alarmlar!A1:H5000").catch(()=>[]):null,full?get("Haftalik!A1:R500").catch(()=>[]):null,full?get("'Model Ayarlari'!A1:C20").catch(()=>[]):null]);
     if(full){S.fx=fx;const u=(du||[]).find(r=>r[0]==="Son guncelleme");for(const [k,n] of [["a","Agirlik Mavi"],["b","Agirlik Kirmizi"],["c","Agirlik Sari"]]){const x=(du||[]).find(r=>r[0]===n);const v=x?num(x[1]):NaN;S.w[k]=v>0?v:1}$("upd").textContent=u&&u[1]?"Son güncelleme: "+u[1]:"";}
-    renderBoard(oz,kp);if(full){ALW.clear();PR.clear();for(const x of (ma||[]).slice(1)){if(CUT[x[0]]!==undefined){const k=UZK[x[1]];if(k)UZ[x[0]]=k;const t=num(x[2]);if(t>0&&t<1)CUT[x[0]]=t}}calcBadLg(is||[],orn||[]);if(fv&&fv.length>1){const f={};for(const x of fv.slice(1)){const k=`${x[1]}|${String(x[2]||"").replace(" - ","|")}`;if(x[4]==="Eklendi")f[k]=1;else delete f[k]}S.fav=f;saveFav()}S.hf=hf;renderHit(is||[]);renderMatches(hf);renderTop5();renderIst();S.orn=orn||[];S.an={gl,is:is||[],orn:orn||[],kp,fv:fv||[],sc:sc||[]};S.hw=hw||[];renderAnaliz();S.ss=ss||[];renderSistem();if(S.kpgl)renderCoupons(...S.kpgl);showAlarms(al||[])}await loadCanli();renderCoupons(kp,gl);renderCanli();renderOzet(oz);renderSlip();
+    renderBoard(oz,kp);if(full){ALW.clear();PR.clear();for(const x of (ma||[]).slice(1)){if(CUT[x[0]]!==undefined){const k=UZK[x[1]];if(k)UZ[x[0]]=k;const t=num(x[2]);if(t>0&&t<1)CUT[x[0]]=t}}calcBadLg(is||[],orn||[]);if(fv&&fv.length>1){const f={};for(const x of fv.slice(1)){const k=`${x[1]}|${String(x[2]||"").replace(" - ","|")}`;if(x[4]==="Eklendi")f[k]=1;else delete f[k]}S.fav=f;saveFav()}S.hf=hf;renderHit(is||[]);renderMatches(hf);renderTop5();renderIst();S.orn=orn||[];S.an={gl,is:is||[],orn:orn||[],kp,fv:fv||[],sc:sc||[]};S.hw=hw||[];renderAnaliz();S.ss=ss||[];renderSistem();if(S.kpgl)renderCoupons(...S.kpgl);showAlarms(al||[])}await loadCanli();renderCoupons(kp,gl);renderCanli();if(S.filter==="fav")renderFav();renderOzet(oz);renderSlip();
     if(quiet)window.scrollTo(0,sy);
   }catch(e){if(quiet)return;
     const m="Veriler okunamadı: "+errText(e)+". Yenile ile tekrar dene.";
@@ -805,6 +805,7 @@ function renderMatches(rows){
   $("days").innerHTML=days.map((t,i)=>{const ds=dstr(t),n=cnt(ds);
     return `<button aria-pressed="${ds===S.day}" data-day="${ds}">${n?`<span class="cnt">${n}</span>`:""}<small>${ds===TODAY?"Bugün":t.getTime()===tmrw.getTime()?"Yarın":esc(t.toLocaleDateString("tr-TR",{weekday:"short"}))}</small><b>${pad(t.getDate())}.${pad(t.getMonth()+1)}</b></button>`}).join("");
   requestAnimationFrame(()=>{const b=$("days").querySelector('[aria-pressed="true"]');if(b)b.scrollIntoView({inline:"center",block:"nearest"})});
+  if(S.filter==="fav")return renderFav();
   const fav=r=>S.filter!=="fav"||S.fav[keyOf(r)];
   const dl=dayList().filter(fav),bad=r=>S.badLg&&S.badLg.has(r[2]);
   $("mkbar").hidden=false;$("mkbar").innerHTML=`<button aria-pressed="${!!S.fixOpen}" data-fix="1">Fikstür<small>${dl.length}</small></button>`;$("mkmenu").hidden=true;$("mktools").hidden=true;$("filters").hidden=false;
@@ -837,6 +838,19 @@ function renderMatches(rows){
     ${g.items.map(i=>{const {r,mk}=S.matches[i],fv=!!S.fav[keyOf(r)];
       return `<div class="match${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false"><span class="t">${esc(r[1])}</span><span class="h">${esc(r[3])}</span><span class="v">v</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="${fv}" aria-label="Takip et">${STAR}</button>${mk.length||r[5]==="Evet"?`<div class="tags">${r[5]==="Evet"?'<span class="tag pri">Öncelikli</span>':""}${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}${mk.length>3?`<span class="tag">+${mk.length-3}</span>`:""}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")}</section>`}).join("")+`</section>`;
   $("matches").innerHTML=fixHtml+html;
+}
+function canliOf(r){const x=(S.canli||[]).find(x=>x[24]===r[3]&&x[25]===r[4]);return x&&x[0]!==undefined?x.slice(24):null}
+function renderFav(){
+  $("mkbar").hidden=true;$("mkmenu").hidden=true;$("mktools").hidden=true;$("filters").hidden=false;
+  const list=S.week.filter(r=>S.fav[keyOf(r)]).sort((a,b)=>(toDate(a[0])-toDate(b[0]))||String(a[1]).localeCompare(String(b[1])));
+  S.matches=list.map(r=>({r,mk:marketsOf(r),img:null,odds:null}));
+  if(!list.length){$("bugunMsg").style.display="block";$("bugunMsg").textContent="Takip ettiğin maç yok.";$("matches").innerHTML="";return}
+  $("bugunMsg").style.display="none";
+  const t=r=>{const L=canliOf(r);if(!L||!L[2]||L[2]==="Baslamadi")return `<span class="t">${r[0]===TODAY?"":esc(String(r[0]).slice(0,5))+" "}${esc(r[1])}</span>`;
+    const on=L[2]==="Canli";return `<span class="t fl"><span class="lv ${on?"lp":"lw0"}">${on?"<i></i>":""}${esc(on?L[3]:L[2]==="Bitti"?"MS":"⛔")}</span></span>`};
+  const sc=r=>{const L=canliOf(r);if(!L||!L[2]||L[2]==="Baslamadi")return "v";return `<b class="fsc">${esc(L[5])}-${esc(L[6])}</b>`};
+  $("matches").innerHTML=`<section class="league mkc" data-k="fav"><div class="lh"><span class="ico" style="background:var(--neon2)">${list.length}</span><div class="nm">★ Takip ettiklerim</div></div>`+
+    list.map((r,i)=>{const mk=S.matches[i].mk,L=canliOf(r);return `<div class="match fvm${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false">${t(r)}<span class="h">${esc(r[3])}</span><span class="v">${sc(r)}</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="true" aria-label="Takip et">${STAR}</button>${L&&L[2]&&L[2]!=="Baslamadi"?`<div class="tags"><span class="tag">İY ${esc(L[7]||"0")}</span>${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}${isNaN(liveRes(m,L))?"":liveRes(m,L)===1?" ✓":" ✗"}</span>`).join("")}</div>`:mk.length?`<div class="tags">${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")+`</section>`;
 }
 /* Güçlü: her pazarda geçmişte en çok tutan dilim (uzman seçimlerinin en emin %25'i, 08.2025–12.2026 testi) */
 const GUCLU={"KG Var":.628,"KG Yok":.65,"IY 1.5 Ust":.471,"IY 2.5 Ust":.212,"MS 2.5 Ust":.678,"MS 3.5 Ust":.488,"MS 4.5 Ust":.312,"MS 5.5 Ust":.174,"MS 6.5 Ust":.087};
@@ -1034,7 +1048,7 @@ $("slipList").addEventListener("click",e=>{const b=e.target.closest("[data-rm]")
 $("stakeIn").addEventListener("input",()=>{$("stakeIn").dataset.auto="0"});
 setCat("mac",false);
 setInterval(()=>{if(document.visibilityState==="visible"&&mcp&&$("slip").hidden)load(true,true)},600000);
-setInterval(async()=>{if(document.visibilityState!=="visible"||!mcp||(($("v-kupon").hidden||!S.kpgl||!S.kpgl[0].some(r=>r[10]==="Acik"))&&$("v-canli").hidden))return;await loadCanli();if(S.kpgl)renderCoupons(...S.kpgl);renderCanli()},60000);
+setInterval(async()=>{if(document.visibilityState!=="visible"||!mcp||(($("v-kupon").hidden||!S.kpgl||!S.kpgl[0].some(r=>r[10]==="Acik"))&&$("v-canli").hidden&&($("v-bugun").hidden||S.filter!=="fav")))return;await loadCanli();if(S.filter==="fav"&&!$("v-bugun").hidden)renderFav();if(S.kpgl)renderCoupons(...S.kpgl);renderCanli()},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mcp&&S.lastLoad&&Date.now()-S.lastLoad>300000)load(true,true)});
 $("slipClear").addEventListener("click",()=>{S.slip=[];saveSlip();renderSlip()});
 
@@ -1076,7 +1090,7 @@ function liveOf(mac,pz){const r=(S.canli||[]).find(x=>x[0]===mac&&x[1]===pz);if(
   return `<span class="lv ${c}">${on?"<i></i>":""}${esc(on?r[5]:"MS")} ${esc(r[7])}-${esc(r[8])} · İY ${esc(r[9])}${esc(pt)}</span>`}
 function kupLive(id){const r=(S.canli||[]).find(x=>x[17]===id);if(!r)return"";const p=num(r[18]),v=num(r[19]);if(!(p>=0))return"";
   return `<div><span class="lv lp">%${esc(fmt(Math.round(p*1000)/10))} · Cash out ≥ ${esc(fmt(v))} €</span></div>`}
-async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:W")).slice(1)}catch(e){S.canli=[]}}
+async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:AF")).slice(1)}catch(e){S.canli=[]}}
 function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});
   const list=kp.slice(1).filter(r=>r[0]).reverse();
@@ -1287,7 +1301,7 @@ button.gold,button.pri{background:#ececec;color:#0d0e10;border-color:#ececec}
 .mkmenu button small{color:var(--mint);font-weight:700;font-size:11.5px}
 .mkmenu button[aria-pressed=true]{background:#ececec;color:#0d0e10;border-color:#ececec}.mkmenu button[aria-pressed=true] small{color:#0d0e10}
 .mkc{margin-bottom:10px}.mkc>.lh .mkimg{margin-left:auto;min-height:26px;padding:2px 8px;font-size:12px}.mkc>.lh .mkst{font-size:11px}.mkc>.lh .mkimg~.mkst+*{}
-.mkc>.lh .mkimg+.mkst:empty{display:none}.mkc>.lh:has(.mkimg)::after{margin-left:10px}.mkc .league{margin:8px;border-radius:10px}.mkbos{margin:8px 12px}.fixc{background:transparent;border:0}.fixc .league{margin:0 0 8px}
+.mkc>.lh .mkimg+.mkst:empty{display:none}.mkc>.lh:has(.mkimg)::after{margin-left:10px}.mkc .league{margin:8px;border-radius:10px}.mkbos{margin:8px 12px}.mkbar[hidden]{display:none}.match.fvm{grid-template-columns:50px minmax(0,1fr) 40px minmax(0,1fr) 32px}.match .fsc{font-family:"Instrument Serif",serif;font-size:19px;color:var(--ink);font-weight:400;white-space:nowrap}.match.fvm .v{text-align:center}.match .t.fl .lv{font-size:11px;padding:2px 6px}.fixc{background:transparent;border:0}.fixc .league{margin:0 0 8px}
 .mkgizle{display:none!important}
 @media(max-width:420px){.days button{min-width:50px}}
 </style>

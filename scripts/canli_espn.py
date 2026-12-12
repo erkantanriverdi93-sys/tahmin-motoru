@@ -31,7 +31,7 @@ def olaylar_al(c, hid):
     out = []
     for d in c.get("details") or []:
         t = str((d.get("type") or {}).get("text") or "")
-        if not (d.get("scoringPlay") or "enalty" in t or "Goal" in t):
+        if not (d.get("scoringPlay") or "enalty" in t or "Goal" in t or "Red Card" in t):
             continue
         tid = str((d.get("team") or {}).get("id") or "")
         out.append({"t": t, "m": str((d.get("clock") or {}).get("displayValue") or ""), "k": "h" if tid == hid else "a",

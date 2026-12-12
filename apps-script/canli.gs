@@ -12,7 +12,8 @@ const ESPN = {
   "Sampiyonlar Ligi": "uefa.champions", "Şampiyonlar Ligi": "uefa.champions",
   "Avrupa Ligi": "uefa.europa", "Konferans Ligi": "uefa.europa.conf"
 };
-const BASLIK = ["Mac", "Pazar", "Lig", "Tarih", "Durum", "Dakika", "Periyot", "Ev", "Dep", "IY Gol", "Sonuc", "Guncelleme"];
+const BASLIK = ["Mac", "Pazar", "Lig", "Tarih", "Durum", "Dakika", "Periyot", "Ev", "Dep", "IY Gol", "Sonuc", "Guncelleme", "Ihtimal"];
+const IY_PAY = 0.45;
 
 function kur() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === "canliGuncelle") ScriptApp.deleteTrigger(t); });
@@ -99,6 +100,7 @@ function bildirimler(mac, e, secimler) {
     const kim = o.k === "h" ? ev : dep;
     if (o.g) bildir(/enalty/.test(o.t) ? `⚽ Penaltı golü ${o.m}` : `⚽ GOL ${o.m}`, `${kim} · ${skor}`, 5);
     else if (/enalty/.test(o.t)) bildir(`❌ Penaltı kaçtı ${o.m}`, `${kim} · ${skor}`, 5);
+    else if (/Red Card/.test(o.t)) bildir(`🟥 Kırmızı kart ${o.m}`, `${kim} · ${skor}`, 4);
   });
   if (simdi.hs + simdi.as < once.hs + once.as) bildir("🚫 Gol iptal", `${skor} · ${dk}`, 5);
   else if (simdi.hs + simdi.as > once.hs + once.as && ol.length === (once.n || 0)) bildir(`⚽ GOL ${dk}`, skor, 5);
@@ -107,6 +109,90 @@ function bildirimler(mac, e, secimler) {
     if (b && b !== a) bildir(b === "Kazandi" ? `✅ Tuttu: ${PZ_AD[pz] || pz}` : `❌ Yattı: ${PZ_AD[pz] || pz}`, `${skor} · ${dk}`, 4);
   });
   if (simdi.c && !once.c) bildir("🏁 Maç bitti", skor, 3);
+}
+
+function poisUst(lam, k) { // P(N >= k)
+  if (k <= 0) return 1;
+  let t = Math.exp(-lam), c = t;
+  for (let i = 1; i < k; i++) { t *= lam / i; c += t; }
+  return Math.max(0, 1 - c);
+}
+function dakika(e) {
+  if (e.state === "pre") return 0;
+  if (e.typeName === "STATUS_HALFTIME") return 45;
+  let m = parseInt(String(e.detail || ""), 10);
+  if (isNaN(m)) m = (e.period || 0) >= 2 ? 46 : 0;
+  if ((e.period || 0) >= 2 && m < 46) m = 46;
+  return Math.min(90, Math.max(0, m));
+}
+// Canlı tutma ihtimali (Poisson, kalan süre)
+function canliIhtimal(pz, e, lh, la, sonuc, onceden) {
+  if (sonuc === "Kazandi") return 1;
+  if (sonuc === "Kaybetti") return 0;
+  if (!e || e.state === "pre") return onceden;
+  const t = dakika(e), kalan = Math.max(0, 93 - t) / 93;
+  const rh = lh * kalan, ra = la * kalan, hs = e.h.g, as = e.a.g;
+  const line = parseFloat((pz.match(/(\d\.5)/) || [])[1]);
+  if (pz === "KG Var") return (hs > 0 ? 1 : 1 - Math.exp(-rh)) * (as > 0 ? 1 : 1 - Math.exp(-ra));
+  if (pz === "KG Yok") {
+    if (hs > 0 && as > 0) return 0;
+    if (hs > 0) return Math.exp(-ra);
+    if (as > 0) return Math.exp(-rh);
+    return 1 - (1 - Math.exp(-rh)) * (1 - Math.exp(-ra));
+  }
+  if (pz.indexOf("IY") === 0) {
+    if ((e.period || 0) >= 2 || e.typeName === "STATUS_HALFTIME") return (e.iy || 0) > line ? 1 : 0;
+    const kiy = Math.max(0, 47 - t) / 47;
+    return poisUst((lh + la) * IY_PAY * kiy, Math.floor(line) + 1 - (e.iy || 0));
+  }
+  return poisUst(rh + ra, Math.floor(line) + 1 - hs - as);
+}
+function xgHaritasi(ss) {
+  const h = {}, sh = ss.getSheetByName("Hafta");
+  if (!sh) return h;
+  sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 13).getValues().forEach(r => {
+    const m = String(r[12] || "").match(/([\d.]+)\s*-\s*([\d.]+)/);
+    if (m) h[norm(r[3]) + "|" + norm(r[4])] = [parseFloat(m[1]), parseFloat(m[2])];
+  });
+  return h;
+}
+function yuzde(v) { const n = parseFloat(String(v).replace("%", "").replace(",", ".")); return isNaN(n) ? NaN : (String(v).includes("%") || n > 1 ? n / 100 : n); }
+
+// Açık kuponların canlı tutma ihtimali ve adil (cash out) değeri
+function kuponDegerleri(ss, veri, ihtimal) {
+  const ks = ss.getSheetByName("Kuponlar"), out = [];
+  if (!ks) return out;
+  const pr = PropertiesService.getScriptProperties();
+  ks.getRange(2, 1, Math.max(1, ks.getLastRow() - 1), 11).getValues().forEach(r => {
+    const id = String(r[0] || ""); if (!id) return;
+    const bacak = []; veri.forEach((g, i) => { if (String(g[18]) === id) bacak.push({ row: i + 2, g }); });
+    if (!bacak.length) return;
+    let p = 1, kalan = 0, bilinmeyen = 0;
+    bacak.forEach(b => {
+      const k = String(b.g[10] || "");
+      if (k === "Kazandi" || k === "Iade") return;
+      if (k === "Kaybetti") { p = 0; return; }
+      let x = ihtimal[b.row];
+      if (x === undefined || isNaN(x)) { x = yuzde(b.g[5]); bilinmeyen++; }
+      if (isNaN(x)) x = 0.5;
+      if (x < 1) kalan++;
+      p *= x;
+    });
+    const tutar = Number(String(r[5]).replace(",", ".")) || 0, oran = Number(String(r[4]).replace(",", ".")) || 0;
+    const adil = Math.round(tutar * oran * p * 100) / 100;
+    const acik = String(r[10] || "") === "Acik" || (p > 0 && p < 1);
+    if (!acik) return;
+    out.push([id, Math.round(p * 10000) / 10000, adil, tutar, oran, kalan]);
+    // Bildirim: tek bacak kaldıysa (cash out anı) ve kupon ihtimali büyük değiştiyse
+    const once = JSON.parse(pr.getProperty("k_" + id) || "null");
+    pr.setProperty("k_" + id, JSON.stringify({ p, kalan }));
+    if (!once || p === 0 && once.p === 0) return;
+    const fmt = v => v.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+    if (p === 0 && once.p > 0) bildir(`💥 Kupon yattı`, id, 4);
+    else if (kalan === 1 && once.kalan > 1) bildir(`💰 Tek maç kaldı · cash out kontrol et`, `${id} · tutma %${fmt(p * 100)} · teklif ≥ ${fmt(adil)} € ise al`, 5);
+    else if (p > 0 && Math.abs(p - once.p) / Math.max(once.p, 1e-6) >= 0.3) bildir(`💰 Kupon değeri ${fmt(adil)} €`, `${id} · tutma %${fmt(p * 100)} · teklif ≥ ${fmt(adil)} € ise cash out`, 4);
+  });
+  return out;
 }
 
 function canliGuncelle() {
@@ -118,12 +204,13 @@ function canliGuncelle() {
   const secim = [];
   veri.forEach((r, i) => {
     const t = r[0] instanceof Date ? tarihStr(r[0]) : String(r[0]);
-    if (r[18] && (t === bugun || t === dun) && ESPN[r[2]]) secim.push({ row: i + 2, tarih: t, lig: r[2], mac: String(r[3]), pazar: String(r[4]), sonuc: String(r[10] || "") });
+    if (r[18] && (t === bugun || t === dun) && ESPN[r[2]]) secim.push({ row: i + 2, tarih: t, lig: r[2], mac: String(r[3]), pazar: String(r[4]), sonuc: String(r[10] || ""), model: yuzde(r[5]), id: String(r[18]) });
   });
   if (!secim.some(x => !x.sonuc) && ss.getSheetByName("Canli") && PropertiesService.getScriptProperties().getProperty("bos") === "1") return;
   PropertiesService.getScriptProperties().setProperty("bos", secim.some(x => !x.sonuc) ? "0" : "1");
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
+  const xg = xgHaritasi(ss), ihtimal = {};
   const cache = {}, satirlar = [], goruldu = {}, macOlay = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];
   secim.forEach(s => {
     const [ev, dep] = s.mac.split(" - ");
@@ -152,15 +239,21 @@ function canliGuncelle() {
     }
     if (bitti && sonuc && !s.sonuc) gl.getRange(s.row, 11).setValue(sonuc);
     (macOlay[s.mac] = macOlay[s.mac] || { e: best, sec: [] }).sec.push({ pazar: s.pazar, sonuc });
+    const lam = xg[norm(ev) + "|" + norm(dep)] || [1.45, 1.2];
+    const pr = canliIhtimal(s.pazar, best, lam[0], lam[1], sonuc || (s.sonuc === "Kazandi" || s.sonuc === "Kaybetti" ? s.sonuc : ""), isNaN(s.model) ? NaN : s.model);
+    ihtimal[s.row] = pr;
     const k = s.mac + "|" + s.pazar;
     if (goruldu[k]) return; goruldu[k] = 1;
-    satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, best.detail || "", best.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm")]);
+    satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, best.detail || "", best.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm"), isNaN(pr) ? "" : Math.round(pr * 1000) / 1000]);
   });
   Object.keys(macOlay).forEach(m => bildirimler(m, macOlay[m].e, macOlay[m].sec));
+  const kup = kuponDegerleri(ss, veri, ihtimal);
   cs.clearContents();
   cs.getRange(1, 1, 1, BASLIK.length).setValues([BASLIK]);
   if (satirlar.length) cs.getRange(2, 1, satirlar.length, BASLIK.length).setValues(satirlar);
   cs.getRange(1, 14, 1, 1).setValue("Tani");
   cs.getRange(1, 16, 1, 1).setValue("Bildirim: ntfy " + konu());
+  cs.getRange(1, 18, 1, 6).setValues([["Kupon", "Tutma", "Adil deger", "Tutar", "Oran", "Kalan"]]);
+  if (kup.length) cs.getRange(2, 18, kup.length, 6).setValues(kup);
   cs.getRange(2, 14, Math.max(1, tani.length), 1).setValues((tani.length ? tani : ["-"]).map(x => [String(x).slice(0, 500)]));
 }

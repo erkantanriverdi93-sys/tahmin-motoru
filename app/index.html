@@ -33,11 +33,14 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
 
 <style>
 .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.brand{display:flex;align-items:center;gap:10px;padding:14px 0 10px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 0 10px}
 .logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,var(--neon),var(--neon2));display:grid;place-items:center;box-shadow:0 0 22px rgba(34,197,94,.35)}
 .brand h1{margin:0;font-size:28px;line-height:1}
 .brand small{display:block;color:var(--mute);font:500 13px Inter,sans-serif}
-#upd{font-size:11px;color:var(--neon)}
+#upd{font-size:9.5px;color:var(--mute);opacity:.8}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#today{font-weight:600;color:var(--ink);letter-spacing:.02em}
+.nmw{display:flex;align-items:flex-start;gap:4px;min-width:0}.olg{flex:none;color:var(--ink);margin-top:-2px}
 .score{display:flex;gap:6px;margin-left:auto;flex-wrap:nowrap}
 .brand{flex-wrap:nowrap}.brand>div:nth-child(2){min-width:0}
 .score div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 8px;text-align:right;min-width:0}
@@ -55,9 +58,9 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
 .tabs button[aria-selected=true]{background:var(--row2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--neon)}
 </style>
 <header class="wrap">
+  <div class="topbar"><span id="today"></span><small id="upd"></small></div>
   <div class="brand">
-    <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#04140a" stroke-width="2"/><path d="M12 6.5l3.6 2.6-1.4 4.3H9.8L8.4 9.1z" fill="#04140a"/><path d="M12 2.5v4M21.2 9.1l-5.6 0M18 19.5l-3.8-6.1M6 19.5l3.8-6.1M2.8 9.1l5.6 0" stroke="#04140a" stroke-width="1.6"/></svg></div>
-    <div><h1>Overline</h1><small id="today"></small><small id="upd"></small></div><span id="modeBtn" hidden></span>
+    <div class="nmw"><h1>Overline</h1><svg class="olg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="3" rx="1.5" fill="#5fd39b"/><circle cx="16" cy="19" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 14.2l4.3 3.1-1.6 5h-5.4l-1.6-5z" fill="currentColor"/><path d="M16 9.5v4.7M25.3 16.4l-5 .9M21.6 27l-2.9-4.7M10.4 27l2.9-4.7M6.7 16.4l5 .9" stroke="currentColor" stroke-width="1.6"/></svg></div><span id="modeBtn" hidden></span>
     <div class="score" id="score">
       <div class="hid" role="button" tabindex="0" aria-pressed="false"><b id="bakiye">–</b><span>Bakiye €</span></div>
       <div class="hid" role="button" tabindex="0" aria-pressed="false"><b id="acikTutar">–</b><span>Açık €</span></div>
@@ -452,7 +455,9 @@ const dstr=t=>`${pad(t.getDate())}.${pad(t.getMonth()+1)}.${t.getFullYear()}`;
 let LANG="tr";try{LANG=localStorage.getItem("dil")||"tr"}catch(e){}if(!["tr","en","nl"].includes(LANG))LANG="tr";
 const LOC=()=>({tr:"tr-TR",en:"en-GB",nl:"nl-NL"})[LANG];document.documentElement.lang=LANG;
 const d=new Date(), TODAY=dstr(d);
-$("today").textContent=d.toLocaleDateString(LOC(),{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const saat=()=>{const n=new Date(),o={timeZone:"Europe/Amsterdam"};const wd=n.toLocaleDateString(LOC(),{...o,weekday:"short"}).replace(".","");
+  const dt=n.toLocaleDateString("tr-TR",{...o,day:"2-digit",month:"2-digit",year:"numeric"});const hm=n.toLocaleTimeString("tr-TR",{...o,hour:"2-digit",minute:"2-digit"});
+  $("today").textContent=`${wd.charAt(0).toUpperCase()+wd.slice(1)} ${dt} · ${hm}`};saat();setInterval(saat,15000);
 $("calNum").textContent=d.getDate();
 const num=v=>{if(v===undefined||v===null||v==="")return NaN;if(typeof v==="number")return v;const s=String(v).replace(",",".");return Number(s.replace("%",""))*(s.includes("%")?0.01:1)};
 const fmt=(v,dg=2)=>isNaN(v)?"–":v.toLocaleString(LOC(),{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -1166,7 +1171,7 @@ function renderCanli(){const box=$("canli");if(!box||!S.week)return;
   const menu=()=>{$("langBtn").textContent=FL[LANG];$("langBtn").setAttribute("aria-label",AD[LANG]);
     $("langMenu").innerHTML=Object.keys(FL).filter(k=>k!==LANG).map(k=>`<button role="menuitem" data-lang="${k}" aria-label="${AD[k]}" title="${AD[k]}">${FL[k]}</button>`).join("")};
   const setLang=l=>{LANG=l;try{localStorage.setItem("dil",l)}catch(e){}document.documentElement.lang=l;menu();busy=true;walk(document.body);busy=false;
-    $("today").textContent=d.toLocaleDateString(LOC(),{weekday:"long",day:"numeric",month:"long",year:"numeric"});if(mcp)load(true,true)};
+    saat();if(mcp)load(true,true)};
   $("langBtn").addEventListener("click",e=>{e.stopPropagation();const h=$("langMenu").hidden;$("langMenu").hidden=!h;$("langBtn").setAttribute("aria-expanded",String(h))});
   $("langMenu").addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b)return;$("langMenu").hidden=true;$("langBtn").setAttribute("aria-expanded","false");setLang(b.dataset.lang)});
   document.addEventListener("click",e=>{if(!e.target.closest(".lang")){$("langMenu").hidden=true;$("langBtn").setAttribute("aria-expanded","false")}});

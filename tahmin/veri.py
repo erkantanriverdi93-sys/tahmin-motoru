@@ -13,14 +13,26 @@ KOLONLAR = {
 }
 
 
+REPO_VERI = Path(__file__).resolve().parent.parent / "veri"  # GitHub Action'ın güncellediği kopya
+
+
 def indir(klasor: Path, sezonlar: list[str], kodlar: list[str] | None = None) -> None:
+    """football-data.co.uk'tan indirir; site erişilemezse repodaki veri/ kopyasını kullanır."""
+    import shutil
     import urllib.request
     klasor.mkdir(parents=True, exist_ok=True)
     for s in sezonlar:
         for k in kodlar or list(LIGLER):
             hedef = klasor / f"{k}_{s}.csv"
-            with urllib.request.urlopen(URL.format(sezon=s, kod=k)) as r:
-                hedef.write_bytes(r.read())
+            try:
+                with urllib.request.urlopen(URL.format(sezon=s, kod=k), timeout=30) as r:
+                    hedef.write_bytes(r.read())
+            except Exception as e:
+                yedek = REPO_VERI / f"{k}_{s}.csv"
+                if not yedek.exists():
+                    raise
+                shutil.copy(yedek, hedef)
+                print(f"{k}_{s}: site erişilemedi ({type(e).__name__}), repo kopyası kullanıldı")
 
 
 def _oran(df: pd.DataFrame, adaylar: list[str]) -> pd.Series:
@@ -64,8 +76,11 @@ def fikstur_oranlari(yol: Path | None = None) -> dict:
     if yol and Path(yol).exists():
         ham = Path(yol).read_bytes()
     else:
-        with urllib.request.urlopen(FIKSTUR_URL) as r:
-            ham = r.read()
+        try:
+            with urllib.request.urlopen(FIKSTUR_URL, timeout=30) as r:
+                ham = r.read()
+        except Exception:
+            ham = (REPO_VERI / "fixtures.csv").read_bytes()
     df = pd.read_csv(io.BytesIO(ham), encoding="utf-8-sig", on_bad_lines="skip")
     out = {}
     ust, alt = _oran(df, ["Avg>2.5", "B365>2.5"]), _oran(df, ["Avg<2.5", "B365<2.5"])

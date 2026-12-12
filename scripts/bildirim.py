@@ -94,6 +94,9 @@ def mac_bildir(konu, mac, e, pazarlar, once):
 def main(canli, durum_yolu):
     konu = os.environ.get("NTFY", "").strip()
     if not konu:
+        veri = json.load(open(canli, encoding="utf8"))
+        veri["bildirim_tani"] = "NTFY secret yok"
+        json.dump(veri, open(canli, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
         return
     try:
         durum = json.load(open(durum_yolu, encoding="utf8"))
@@ -109,10 +112,11 @@ def main(canli, durum_yolu):
     for eid, x in maclar.items():
         if eid in olay:
             m_durum[eid] = mac_bildir(konu, x["mac"], olay[eid], x["pz"], m_durum.get(eid))
+    veri["bildirim_tani"] = f"liste {len(liste)} secim, {sum(1 for e in maclar if e in olay)} mac eslesti"
     # Apps Script bu alanı görünce maç bildirimlerini göndermez (çift bildirim olmasın)
     if liste:
         veri["bildirim"] = int(time.time())
-        json.dump(veri, open(canli, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(veri, open(canli, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     json.dump(durum, open(durum_yolu, "w", encoding="utf8"), ensure_ascii=False)
 
 

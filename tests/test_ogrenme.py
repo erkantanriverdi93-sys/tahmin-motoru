@@ -57,3 +57,21 @@ def test_kaydet_yukle(tmp_path):
     y = yukle(tmp_path / "o.json")
     assert y["ayarlar"]["Serie A"]["Nabiz"]["son_n"] == 12
     assert y["duzeltici"].uygula("Atlas", "MS 2.5 Ust", "A", 0.7) == pytest.approx(d.uygula("Atlas", "MS 2.5 Ust", "A", 0.7))
+
+
+def test_ust_model_ogrenir_ve_kaydedilir(tmp_path):
+    import numpy as np
+    import pandas as pd
+    from tahmin.ust_model import UstModel
+    rng = np.random.default_rng(5)
+    n = 800
+    q = rng.uniform(0.3, 0.8, n)
+    y = (rng.uniform(size=n) < q).astype(float)
+    t = pd.DataFrame({"pazar": "MS 2.5 Ust", "y": y, "Atlas": q, "Nabiz": np.clip(q + rng.normal(0, .15, n), .05, .95),
+                      "Kivilcim": rng.uniform(0.3, 0.8, n)})
+    u = UstModel().fit(t)
+    w = u.w["MS 2.5 Ust"]
+    assert w[1] > w[3]  # isabetli sistem daha çok ağırlık alır
+    p = u.tahmin({"Atlas": {"MS 2.5 Ust": .7}, "Nabiz": {"MS 2.5 Ust": .7}, "Kivilcim": {"MS 2.5 Ust": .5}})
+    assert 0.5 < p["MS 2.5 Ust"] < 0.85
+    assert u.tahmin({"Atlas": None, "Nabiz": {}, "Kivilcim": {}}) == {}

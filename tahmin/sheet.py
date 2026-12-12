@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from .isimler import lig_esle, takim_esle
+from .ust_model import UST_PAZARLAR
 from .kupa import kupa_mi, kupa_tahmin, takim_bul
 from .konsey import Ayarlar, degerlendir, gunluk_dagit
 from .motor import Motor
@@ -22,6 +23,7 @@ HAFTA_KOLON = (
     + HAFTA_PAZARLAR
     + [f"S {p}" for p in HAFTA_PAZARLAR] + ["S not"]
     + [f"T {p}" for p in HAFTA_PAZARLAR] + ["T not"]
+    + [f"U {p}" for p in UST_PAZARLAR]   # Hafta AO–AQ: üst model (Uzman)
 )
 
 
@@ -45,6 +47,14 @@ def _motor(motorlar: dict, gecmis: pd.DataFrame, lig: str, gun: pd.Timestamp, og
     if anahtar not in motorlar:
         motorlar[anahtar] = Motor(((ogrenme or {}).get("ayarlar") or {}).get(lig)).fit(gecmis[gecmis.lig == lig], gun)
     return motorlar[anahtar]
+
+
+def _ust(ogrenme: dict | None, olas: dict, satir: dict) -> dict:
+    um = (ogrenme or {}).get("ust")
+    u = um.tahmin(olas) if um else {}
+    for p, v in u.items():
+        satir[f"U {p}"] = round(v, 3)
+    return u
 
 
 def _satir_doldur(satir: dict, olas: dict, xg, satir_piyasa: bool, kupa: bool = False) -> None:
@@ -86,9 +96,10 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
             olas, xg = kupa_tahmin(me[0], me[1], te[1], td[1], te[0], td[0],
                                    gecmis[gecmis.lig == te[0]], gecmis[gecmis.lig == td[0]], gun)
             _satir_doldur(satir, olas, xg, False, kupa=True)
+            u = _ust(ogrenme, olas, satir)
             satirlar.append(satir)
             if str(lig_ad) not in (zayif or set()):
-                gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar)
+                gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar, ust=u)
             continue
         if lig is None:
             satir["S not"] = satir["T not"] = "lig verisi yok"
@@ -116,9 +127,10 @@ def hafta_hesapla(gecmis: pd.DataFrame, fikstur: pd.DataFrame, ayar: Ayarlar,
                     o["KG Yok"] = 1 - o["KG Var"]
         xg = motor.modeller["Atlas"].lambdalar(ev, dep)
         _satir_doldur(satir, olas, xg, satir_piyasa)
+        u = _ust(ogrenme, olas, satir)
         satirlar.append(satir)
         if str(lig_ad) not in (zayif or set()):
-            gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar)
+            gunluk.setdefault(tarih, {})[(saat, lig_ad, ev_ad, dep_ad)] = degerlendir(olas, ayar, ust=u)
     for tarih, gun in gunluk.items():
         for (saat, lig_ad, ev_ad, dep_ad), liste in gunluk_dagit(gun).items():
             for o in liste:

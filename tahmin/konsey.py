@@ -41,13 +41,14 @@ def en_az_oran(p: float) -> float:
     return round((1 + EV_ESIK) / p, 2) if p > 0 else float("inf")
 
 
-def degerlendir(olas: dict, ayar: Ayarlar, oranlar: dict | None = None) -> list[Oneri]:
-    """olas: {model: {pazar: p}} (model None olabilir). Sadece uzman eşiği geçince öneri."""
+def degerlendir(olas: dict, ayar: Ayarlar, oranlar: dict | None = None, ust: dict | None = None) -> list[Oneri]:
+    """olas: {model: {pazar: p}} (model None olabilir). Sadece uzman eşiği geçince öneri.
+    ust: üst model olasılıkları {pazar: p}; verilen pazarlarda uzmanın yerine kapıyı o tutar."""
     out = []
     for pazar in PAZARLAR:
         uz = ayar.uzman[pazar]
         esik = ayar.esik[pazar]
-        pu = (olas.get(uz) or {}).get(pazar)
+        pu = (ust or {}).get(pazar, (olas.get(uz) or {}).get(pazar))
         if pu is None or pu < esik:
             continue
         oy = sum(1 for m in MODELLER if (olas.get(m) or {}).get(pazar, -1) >= esik)

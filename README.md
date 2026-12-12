@@ -52,3 +52,9 @@ Brier her sistem ve pazarda iyileşti (%0–2,1); yeşil isabet %44,5 → %52,3,
 - Hepsi birlikte + kendini yenileme (Ağu 2025 – Ara 2026): MS 2.5 %61,9 → %64,5, MS 3.5 %41,0 → %47,1,
   KG Var %58,5 → %60,4, İY 1.5 %40,8 → %46,2, MS 4.5 %21,4 → %25,3; Brier her pazarda en iyi seviyede.
 - Not: piyasaya yaklaştıkça "EV ≥ %5" fırsatları azalır; bu beklenen bir durumdur.
+
+## Üst model (Uzman)
+`tahmin/ust_model.py`: İY 2.5, MS 2.5 ve MS 4.5 Üst'te üç sistemin olasılığı lojistik ağırlıklarla birleştirilir
+(`ogren` her çalıştırmada son 52 haftadan öğrenir, `ogrenme.json` içinde `ust`). Hafta AO–AQ'ya yazılır;
+bu pazarlarda öneri kapısını uzman yerine üst model tutar. Test (08.2025–12.2026, 4.813 maç, aynı seçim sayısı):
+İY 2.5 %18,5→%22,0, MS 2.5 %64,5→%65,8, MS 4.5 %25,3→%26,6.

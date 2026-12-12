@@ -134,8 +134,10 @@ def ogren(gecmis: pd.DataFrame, tarih: pd.Timestamp, ayar_hafta: int = 26, duzel
     ayarlar = {lig: lig_ayari(ld, tarih, ayar_hafta) for lig, ld in gecmis.groupby("lig")}
     t = tahminler(gecmis, tarih - pd.Timedelta(weeks=duzeltme_hafta), ayarlar, bitis=tarih)
     duz = Duzeltici().fit(t)
+    from .ust_model import UstModel
+    ust = UstModel().fit(duz.tablo_uygula(t))
     rapor = hata_raporu(t)
-    return {"tarih": tarih, "ayarlar": ayarlar, "duzeltici": duz, "rapor": rapor,
+    return {"tarih": tarih, "ayarlar": ayarlar, "duzeltici": duz, "ust": ust, "rapor": rapor,
             "ozet": hata_ozeti(rapor), "tahminler": t}
 
 
@@ -144,7 +146,8 @@ def kaydet(o: dict, yol) -> None:
     from pathlib import Path
     veri = {"tarih": str(o["tarih"].date()), "ayarlar": o["ayarlar"],
             "ab": [[m, p, a, b] for (m, p), (a, b) in o["duzeltici"].ab.items()],
-            "lig": [[m, p, l, k] for (m, p, l), k in o["duzeltici"].lig.items()], "ozet": o["ozet"]}
+            "lig": [[m, p, l, k] for (m, p, l), k in o["duzeltici"].lig.items()], "ozet": o["ozet"],
+            "ust": o["ust"].w if o.get("ust") else {}}
     Path(yol).write_text(json.dumps(veri, ensure_ascii=False, indent=1))
 
 
@@ -153,4 +156,5 @@ def yukle(yol) -> dict:
     from pathlib import Path
     v = json.loads(Path(yol).read_text())
     d = Duzeltici({(m, p): (a, b) for m, p, a, b in v["ab"]}, {(m, p, l): k for m, p, l, k in v["lig"]})
-    return {"ayarlar": v["ayarlar"], "duzeltici": d, "ozet": v.get("ozet", [])}
+    from .ust_model import UstModel
+    return {"ayarlar": v["ayarlar"], "duzeltici": d, "ozet": v.get("ozet", []), "ust": UstModel(v.get("ust") or {})}

@@ -331,9 +331,12 @@ function canliGuncelle() {
     const js = JSON.stringify({ maclar: liste }), prl = PropertiesService.getScriptProperties();
     const eski = Number(prl.getProperty("liste_t") || 0);
     if (liste.length && (prl.getProperty("liste_h") !== js || Date.now() - eski > 6 * 3600 * 1000)) {
-      UrlFetchApp.fetch("https://ntfy.sh/" + konu() + "-liste", { method: "post", payload: js, muteHttpExceptions: true, headers: { "Cache": "yes" } });
-      prl.setProperty("liste_h", js); prl.setProperty("liste_t", String(Date.now()));
+      const rs = UrlFetchApp.fetch("https://ntfy.sh/" + konu() + "-liste", { method: "post", payload: js, contentType: "text/plain; charset=utf-8", muteHttpExceptions: true });
+      const kod = rs.getResponseCode();
+      prl.setProperty("liste_kod", String(kod) + " " + Utilities.formatDate(new Date(), "Europe/Amsterdam", "HH:mm"));
+      if (kod === 200) { prl.setProperty("liste_h", js); prl.setProperty("liste_t", String(Date.now())); }
     }
+    tani.push("liste " + liste.length + " · ntfy " + (prl.getProperty("liste_kod") || "-"));
   } catch (e) { tani.push("liste hata " + e); }
   const kup = kuponDegerleri(ss, veri, ihtimal);
   const maclar = [];

@@ -321,7 +321,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .tag.hit{color:#b7f5cc;border-color:var(--g3)}.tag.miss{color:#ffb3ba;border-color:rgba(255,77,94,.6)}
 .sys3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.sys3 b{display:block;font-family:"Instrument Serif",sans-serif;font-size:30px}.sys3 span{display:block;font-weight:600}.sys3 small{color:var(--mute);font-size:12px}.sys3 .lead b{color:var(--g3)}
 .st3{width:100%;border-collapse:collapse;font-size:14px}.st3 th,.st3 td{padding:6px 4px;border-top:1px solid var(--line);text-align:center}.st3 th:first-child{text-align:left;font-weight:600}.st3 thead th{color:var(--mute);font-weight:600;border-top:0}
-.st3 td small{display:block;color:var(--mute);font-size:11px}.st3 td.hi{color:var(--g3);font-weight:700}.st3 td.md{color:var(--g2);font-weight:700}.st3 td.lo{color:var(--g1);font-weight:700}
+.st3 td.best{outline:1px solid var(--line);border-radius:6px}.st3 td.bz{color:var(--mute)}.st3 td small{display:block;color:var(--mute);font-size:11px}.st3 td.hi{color:var(--g3);font-weight:700}.st3 td.md{color:var(--g2);font-weight:700}.st3 td.lo{color:var(--g1);font-weight:700}
 .tabs button{font-size:14px;padding:0 4px}
 .tabs{overflow-x:auto;scrollbar-width:none}.tabs button{flex:1 0 auto;font-size:14px;padding:0 9px}
 .simin{display:flex;align-items:center;gap:8px;margin:6px 0 10px}.simin input{width:90px}
@@ -665,6 +665,16 @@ function haftaHTML(){
 }
 
 /* ---------- Sistem menüsü ---------- */
+/* Pazar × sistem: her sistem her pazarda (uzman olmasa da) eşiği geçtiğinde kaç tuttu; renk = pazarın kendi tutma oranına göre */
+function pazarHTML(){
+  const is=((S.an&&S.an.is)||[]).slice(1).filter(r=>CUT[r[3]]&&!isNaN(num(r[7]))&&(S.sw==="all"||wkOf(r[0])===S.sw));
+  if(!is.length)return "";
+  const rows=COLS.map(c=>{const xs=is.filter(r=>r[3]===c);if(!xs.length)return "";const base=xs.reduce((a,r)=>a+num(r[7]),0)/xs.length;
+    const st=["a","b","c"].map((k,i)=>{const p=xs.filter(r=>num(r[4+i])>=CUT[c]);const h=p.reduce((a,r)=>a+num(r[7]),0);return {k,n:p.length,h,r:p.length?h/p.length:NaN}});
+    const ok=st.filter(x=>x.n>=5),best=ok.length?ok.reduce((a,b)=>b.r>a.r?b:a):null;
+    return `<tr><th>${esc(LBL[c])}</th>${st.map(x=>x.n?`<td class="${x.r>=base+.1?"hi":x.r>=base?"md":"lo"}${x===best?" best":""}">${x===best?"👑 ":""}%${Math.round(100*x.r)}${UZ[c]===x.k?" ★":""}<small>${x.h}/${x.n}</small></td>`:`<td>–${UZ[c]===x.k?" ★":""}</td>`).join("")}<td class="bz">%${Math.round(100*base)}<small>${xs.length}</small></td></tr>`}).join("");
+  return `<div class="acard"><h3>Pazar</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th><th>Maç</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function renderSistem(){
   const box=$("sistem"),all=(S.ss||[]).slice(1).filter(r=>r[1]&&r[5]);
   if(!all.length){$("sybar").innerHTML="";box.innerHTML=picksHTML()||`<p class="msg">Kayıt yok.</p>`;return}
@@ -682,7 +692,7 @@ function renderSistem(){
   ${wait?`<p class="note" style="text-align:center">${wait} seçim sonuç bekliyor</p>`:""}
   ${simHTML(done)}
   <div class="acard"><h3>Renk</h3>${tiers.map(x=>barRow(x[0],x[1],x[2])).join("")}</div>
-  <div class="acard"><h3>Pazar</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th></tr></thead><tbody>${COLS.map(c=>{const xs=done.filter(r=>r[5]===c);return xs.length?`<tr><th>${esc(LBL[c])}</th>${cell(xs,10)}${cell(xs,11)}${cell(xs,12)}</tr>`:""}).join("")||`<tr><td colspan="4">–</td></tr>`}</tbody></table></div>
+  ${pazarHTML()}
   <div class="acard"><h3>Günler</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th></tr></thead><tbody>${days.map(d=>{const xs=done.filter(r=>r[1]===d);return `<tr><th>${esc(d.slice(0,5))}</th>${xs.length?cell(xs,10)+cell(xs,11)+cell(xs,12):`<td colspan="3">bekliyor</td>`}</tr>`}).join("")}</tbody></table></div>`;
 }
 $("sistem").addEventListener("click",e=>{const d=e.target.closest("[data-pd]"),k=e.target.closest("[data-ps]");if(d){S.pd=d.dataset.pd;renderSistem()}else if(k){S.ps=k.dataset.ps;renderSistem()}});

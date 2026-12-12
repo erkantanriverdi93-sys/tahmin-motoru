@@ -1,0 +1,29 @@
+name: Veri guncelle
+on:
+  schedule:
+    - cron: "40 */3 * * *"   # 3 saatlik görevden ~30 dk önce
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: football-data indir
+        run: |
+          set -e
+          for s in 2425 2526 2627; do
+            for k in E0 E1 D1 D2 SP1 I1 F1 N1 B1 P1 T1; do
+              curl -sfL --retry 3 -o "veri/${k}_${s}.csv.tmp" "https://www.football-data.co.uk/mmz4281/${s}/${k}.csv" \
+                && mv "veri/${k}_${s}.csv.tmp" "veri/${k}_${s}.csv" || rm -f "veri/${k}_${s}.csv.tmp"
+            done
+          done
+          curl -sfL --retry 3 -o veri/fixtures.csv.tmp https://www.football-data.co.uk/fixtures.csv \
+            && mv veri/fixtures.csv.tmp veri/fixtures.csv || rm -f veri/fixtures.csv.tmp
+      - name: Kaydet
+        run: |
+          git config user.name "veri-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add veri
+          git diff --cached --quiet || (git commit -m "Veri guncellendi $(date -u +%F' '%H:%M)" && git push)

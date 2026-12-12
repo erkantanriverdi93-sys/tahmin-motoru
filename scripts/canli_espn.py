@@ -27,6 +27,18 @@ def iy_gol(c):
     return n
 
 
+def olaylar_al(c, hid):
+    out = []
+    for d in c.get("details") or []:
+        t = str((d.get("type") or {}).get("text") or "")
+        if not (d.get("scoringPlay") or "enalty" in t or "Goal" in t):
+            continue
+        tid = str((d.get("team") or {}).get("id") or "")
+        out.append({"t": t, "m": str((d.get("clock") or {}).get("displayValue") or ""), "k": "h" if tid == hid else "a",
+                    "g": bool(d.get("scoringPlay"))})
+    return out
+
+
 def main(cikti):
     ams = datetime.now(timezone.utc) + timedelta(hours=1)
     gunler = [(ams - timedelta(days=1)).strftime("%Y%m%d"), ams.strftime("%Y%m%d")]
@@ -50,7 +62,7 @@ def main(cikti):
                     "detail": tp.get("shortDetail") or st.get("displayClock") or "", "period": st.get("period") or 0,
                     "h": {"n": h["team"].get("displayName", ""), "s": h["team"].get("shortDisplayName", ""), "g": int(h.get("score") or 0)},
                     "a": {"n": a["team"].get("displayName", ""), "s": a["team"].get("shortDisplayName", ""), "g": int(a.get("score") or 0)},
-                    "iy": iy_gol(c),
+                    "iy": iy_gol(c), "ol": olaylar_al(c, str(h.get("id") or h["team"].get("id") or "")),
                 })
     out = {"guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "olaylar": olaylar, "tani": tani}
     with open(cikti, "w", encoding="utf8") as f:

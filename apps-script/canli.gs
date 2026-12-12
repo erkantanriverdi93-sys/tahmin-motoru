@@ -66,6 +66,49 @@ function tetikDakika() {
   pr.setProperty("tetik", "1dk");
 }
 
+const PZ_AD = { "KG Var": "KG Var", "KG Yok": "KG Yok", "IY 1.5 Ust": "İY 1.5 Üst", "IY 2.5 Ust": "İY 2.5 Üst",
+  "MS 2.5 Ust": "MS 2.5 Üst", "MS 3.5 Ust": "MS 3.5 Üst", "MS 4.5 Ust": "MS 4.5 Üst", "MS 5.5 Ust": "MS 5.5 Üst", "MS 6.5 Ust": "MS 6.5 Üst" };
+
+function konu() {
+  const pr = PropertiesService.getScriptProperties();
+  let k = pr.getProperty("ntfy");
+  if (!k) { k = "macbulteni-" + Utilities.getUuid().replace(/-/g, "").slice(0, 16); pr.setProperty("ntfy", k); }
+  return k;
+}
+
+function bildir(baslik, mesaj, oncelik) {
+  try {
+    UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ topic: konu(), title: baslik, message: mesaj, priority: oncelik || 4, tags: ["soccer"] }) });
+  } catch (e) {}
+}
+
+// Maç başına önceki durumla karşılaştırıp bildirim gönderir.
+function bildirimler(mac, e, secimler) {
+  const pr = PropertiesService.getScriptProperties(), key = "d_" + mac;
+  const once = JSON.parse(pr.getProperty(key) || "null");
+  const ol = e.ol || [];
+  const simdi = { st: e.state, c: e.completed, tn: e.typeName, hs: e.h.g, as: e.a.g, n: ol.length, r: {} };
+  secimler.forEach(x => { simdi.r[x.pazar] = x.sonuc; });
+  pr.setProperty(key, JSON.stringify(simdi));
+  if (!once) return;
+  const [ev, dep] = mac.split(" - "), skor = `${ev} ${simdi.hs}-${simdi.as} ${dep}`, dk = e.detail || "";
+  if (once.st === "pre" && simdi.st === "in") bildir("▶️ Başladı", mac, 4);
+  if (/POSTPONED|CANCELED|ABANDONED|SUSPENDED/.test(simdi.tn) && simdi.tn !== once.tn) bildir("⛔ İptal / ertelendi", mac, 5);
+  ol.slice(once.n || 0).forEach(o => {
+    const kim = o.k === "h" ? ev : dep;
+    if (o.g) bildir(/enalty/.test(o.t) ? `⚽ Penaltı golü ${o.m}` : `⚽ GOL ${o.m}`, `${kim} · ${skor}`, 5);
+    else if (/enalty/.test(o.t)) bildir(`❌ Penaltı kaçtı ${o.m}`, `${kim} · ${skor}`, 5);
+  });
+  if (simdi.hs + simdi.as < once.hs + once.as) bildir("🚫 Gol iptal", `${skor} · ${dk}`, 5);
+  else if (simdi.hs + simdi.as > once.hs + once.as && ol.length === (once.n || 0)) bildir(`⚽ GOL ${dk}`, skor, 5);
+  Object.keys(simdi.r).forEach(pz => {
+    const a = once.r ? once.r[pz] : "", b = simdi.r[pz];
+    if (b && b !== a) bildir(b === "Kazandi" ? `✅ Tuttu: ${PZ_AD[pz] || pz}` : `❌ Yattı: ${PZ_AD[pz] || pz}`, `${skor} · ${dk}`, 4);
+  });
+  if (simdi.c && !once.c) bildir("🏁 Maç bitti", skor, 3);
+}
+
 function canliGuncelle() {
   try { tetikDakika(); } catch (e) {}
   const ss = SpreadsheetApp.openById("1zhu0I4nBjG8A715Z9pykK0kpOP9kgF5an37cay_c43U");
@@ -81,7 +124,7 @@ function canliGuncelle() {
   PropertiesService.getScriptProperties().setProperty("bos", secim.some(x => !x.sonuc) ? "0" : "1");
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
-  const cache = {}, satirlar = [], goruldu = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];
+  const cache = {}, satirlar = [], goruldu = {}, macOlay = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];
   secim.forEach(s => {
     const [ev, dep] = s.mac.split(" - ");
     const p = s.tarih.split("."), key = ESPN[s.lig] + p[2] + p[1] + p[0];
@@ -108,13 +151,16 @@ function canliGuncelle() {
       else if (pz.indexOf("MS") === 0) sonuc = hs + as > line ? "Kazandi" : bitti ? "Kaybetti" : "";
     }
     if (bitti && sonuc && !s.sonuc) gl.getRange(s.row, 11).setValue(sonuc);
+    (macOlay[s.mac] = macOlay[s.mac] || { e: best, sec: [] }).sec.push({ pazar: s.pazar, sonuc });
     const k = s.mac + "|" + s.pazar;
     if (goruldu[k]) return; goruldu[k] = 1;
     satirlar.push([s.mac, s.pazar, s.lig, s.tarih, durum, best.detail || "", best.period || 0, hs, as, iy, sonuc, Utilities.formatDate(now, "Europe/Amsterdam", "dd.MM.yyyy HH:mm")]);
   });
+  Object.keys(macOlay).forEach(m => bildirimler(m, macOlay[m].e, macOlay[m].sec));
   cs.clearContents();
   cs.getRange(1, 1, 1, BASLIK.length).setValues([BASLIK]);
   if (satirlar.length) cs.getRange(2, 1, satirlar.length, BASLIK.length).setValues(satirlar);
   cs.getRange(1, 14, 1, 1).setValue("Tani");
+  cs.getRange(1, 16, 1, 1).setValue("Bildirim: ntfy " + konu());
   cs.getRange(2, 14, Math.max(1, tani.length), 1).setValues((tani.length ? tani : ["-"]).map(x => [String(x).slice(0, 500)]));
 }

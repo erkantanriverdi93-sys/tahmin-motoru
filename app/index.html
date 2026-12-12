@@ -1095,7 +1095,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});
   const list=kp.slice(1).filter(r=>r[0]).reverse();
   const open=list.filter(r=>r[10]==="Acik"),done=list.filter(r=>r[10]!=="Acik").slice(0,20);
-  if(!list.length){$("kuponMsg").style.display="block";$("kuponMsg").textContent="Kupon yok.";$("coupons").innerHTML="";S.kpHtml="";return}
+  
   $("kuponMsg").style.display="none";
   const badge=s=>s==="Kazandi"?'<span class="verdict v-yes">Kazandı</span>':s==="Kaybetti"?'<span class="verdict v-bad">Kaybetti</span>':s==="Iade"?'<span class="verdict v-no">İade</span>':'<span class="verdict v-mid">Açık</span>';
   const cash=r=>r[14]!==undefined&&r[14]!==""&&!isNaN(num(r[14]));
@@ -1116,7 +1116,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
       ${single&&!g[10]?`<div class="res-btns"><input type="number" inputmode="decimal" step="0.01" placeholder="Kapanış oranı" style="width:140px" value="${esc(g[8]||"")}" aria-label="Kapanış oranı"><button data-act="close">Kaydet</button></div>`:""}
       <span class="st note"></span></div><div class="odd">${esc(fmt(num(g[7])))}</div></div>`).join("")}
   </article>`};
-  const grp=(k,ad,l)=>`<section class="league mkc kpc" data-k="${k}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(ad)}</div></div><div class="kpi">${l.map(card).join("")}</div></section>`;
+  const grp=(k,ad,l)=>`<section class="league mkc kpc" data-k="${k}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(ad)}</div></div><div class="kpi">${l.map(card).join("")||`<p class="note mkbos">—</p>`}</div></section>`;
   const cv=(m,pz)=>(S.canli||[]).find(x=>x[0]===m&&x[1]===pz);
   const legLost=id=>(sels[id]||[]).some(({r:g})=>g[10]==="Kaybetti"||(cv(g[3],g[4])||[])[10]==="Kaybetti");
   const legOn=id=>(sels[id]||[]).some(({r:g})=>{const x=cv(g[3],g[4]);return x&&x[4]&&x[4]!=="Baslamadi"&&x[4]!=="Ertelendi"});
@@ -1124,7 +1124,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const bek=[],co=[],kaz=[],kay=[],cs=[];
   for(const r of all){if(cash(r)){cs.push(r);continue}if(r[10]==="Acik"){if(legLost(r[0]))kay.push(r);else if(legOn(r[0]))co.push(r);else bek.push(r)}else if(r[10]==="Kaybetti")kay.push(r);else kaz.push(r)}
   const csNet=cs.reduce((a,r)=>a+coNet(r),0);
-  const ch=(co.length?grp("kp-co","🔴 Canlı",co):"")+(bek.length?grp("kp-bek","⏳ Bekleyenler",bek):"")+(kaz.length?grp("kp-kaz","✅ Kazananlar",kaz.slice(0,30)):"")+(kay.length?grp("kp-kay","❌ Kaybedenler",kay.slice(0,30)):"")+(cs.length?grp("kp-cs","💸 Cash out",cs).replace('</div></div><div class="kpi">',`</div><span class="verdict ${csNet>=0?"v-yes":"v-bad"} csn">${csNet>=0?"+":""}${fmt(csNet)} €</span></div><div class="kpi">`):"");if(ch!==S.kpHtml){S.kpHtml=ch;$("coupons").innerHTML=ch}
+  const ch=grp("kp-co","🔴 Canlı",co)+grp("kp-bek","⏳ Bekleyenler",bek)+grp("kp-kaz","✅ Kazananlar",kaz.slice(0,30))+grp("kp-kay","❌ Kaybedenler",kay.slice(0,30))+grp("kp-cs","💸 Cash out",cs).replace('</div></div><div class="kpi">',`</div><span class="verdict ${csNet>=0?"v-yes":"v-bad"} csn">${csNet>=0?"+":""}${fmt(csNet)} €</span></div><div class="kpi">`);if(ch!==S.kpHtml){S.kpHtml=ch;$("coupons").innerHTML=ch}
 }
 $("coupons").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;

@@ -138,6 +138,7 @@ label.up input{position:absolute;opacity:0;width:1px;height:1px}
 .sel{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .sel b{font-weight:600}
 .odd{font-family:"Instrument Serif",sans-serif;font-size:21px;white-space:nowrap}
+.lv{display:inline-flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:rgba(255,255,255,.06);color:var(--ink,#ececec)}.lv.lw{background:rgba(95,211,155,.16);color:#5fd39b}.lv.ll{background:rgba(224,98,110,.16);color:#e0626e}.lv.lp{background:rgba(232,170,80,.14);color:#e8aa50}.lv i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:lvp 1.4s infinite}@keyframes lvp{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.lv i{animation:none}}
 .res-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .res-btns button{min-height:38px;padding:0 10px;font-size:14px}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -483,7 +484,7 @@ async function load(full=true){S.lastLoad=Date.now();
   try{
     const [oz,hf,gl,kp,fx,du,is,orn,fv,sc,ss,al,hw,ma]=await Promise.all([get("Ozet!A1:C22"),full?get("Hafta!A1:AQ1000"):null,get("Gunluk!A1:S"),get("Kuponlar!A1:N"),full?get("Fikstur!A1:G6000"):null,full?get("Durum!A1:B20"):null,full?get("Isabet!A1:Q20000").catch(()=>[]):null,full?get("Oranlar!A1:M20000").catch(()=>[]):null,full?get("Favoriler!A1:E10000").catch(()=>[]):null,full?get("Secimlerim!A1:L10000").catch(()=>[]):null,full?get("'Sistem Secimleri'!A1:R30000").catch(()=>[]):null,full?get("Alarmlar!A1:H5000").catch(()=>[]):null,full?get("Haftalik!A1:R500").catch(()=>[]):null,full?get("'Model Ayarlari'!A1:C20").catch(()=>[]):null]);
     if(full){S.fx=fx;const u=(du||[]).find(r=>r[0]==="Son guncelleme");for(const [k,n] of [["a","Agirlik Mavi"],["b","Agirlik Kirmizi"],["c","Agirlik Sari"]]){const x=(du||[]).find(r=>r[0]===n);const v=x?num(x[1]):NaN;S.w[k]=v>0?v:1}$("upd").textContent=u&&u[1]?"Son güncelleme: "+u[1]:"";}
-    renderBoard(oz,kp);if(full){ALW.clear();PR.clear();for(const x of (ma||[]).slice(1)){if(CUT[x[0]]!==undefined){const k=UZK[x[1]];if(k)UZ[x[0]]=k;const t=num(x[2]);if(t>0&&t<1)CUT[x[0]]=t}}calcBadLg(is||[],orn||[]);if(fv&&fv.length>1){const f={};for(const x of fv.slice(1)){const k=`${x[1]}|${String(x[2]||"").replace(" - ","|")}`;if(x[4]==="Eklendi")f[k]=1;else delete f[k]}S.fav=f;saveFav()}S.hf=hf;renderHit(is||[]);renderMatches(hf);renderTop5();renderIst();S.orn=orn||[];S.an={gl,is:is||[],orn:orn||[],kp,fv:fv||[],sc:sc||[]};S.hw=hw||[];renderAnaliz();S.ss=ss||[];renderSistem();if(S.kpgl)renderCoupons(...S.kpgl);showAlarms(al||[])}renderCoupons(kp,gl);renderOzet(oz);renderSlip();
+    renderBoard(oz,kp);if(full){ALW.clear();PR.clear();for(const x of (ma||[]).slice(1)){if(CUT[x[0]]!==undefined){const k=UZK[x[1]];if(k)UZ[x[0]]=k;const t=num(x[2]);if(t>0&&t<1)CUT[x[0]]=t}}calcBadLg(is||[],orn||[]);if(fv&&fv.length>1){const f={};for(const x of fv.slice(1)){const k=`${x[1]}|${String(x[2]||"").replace(" - ","|")}`;if(x[4]==="Eklendi")f[k]=1;else delete f[k]}S.fav=f;saveFav()}S.hf=hf;renderHit(is||[]);renderMatches(hf);renderTop5();renderIst();S.orn=orn||[];S.an={gl,is:is||[],orn:orn||[],kp,fv:fv||[],sc:sc||[]};S.hw=hw||[];renderAnaliz();S.ss=ss||[];renderSistem();if(S.kpgl)renderCoupons(...S.kpgl);showAlarms(al||[])}await loadCanli();renderCoupons(kp,gl);renderOzet(oz);renderSlip();
   }catch(e){
     const m="Veriler okunamadı: "+errText(e)+". Yenile ile tekrar dene.";
     $("bugunMsg").style.display="block";$("bugunMsg").textContent=m;$("kuponMsg").textContent=m;
@@ -1008,6 +1009,7 @@ $("slipList").addEventListener("click",e=>{const b=e.target.closest("[data-rm]")
 $("stakeIn").addEventListener("input",()=>{$("stakeIn").dataset.auto="0"});
 setCat("mac",false);
 setInterval(()=>{if(document.visibilityState==="visible"&&mcp&&$("slip").hidden)load(true)},600000);
+setInterval(async()=>{if(document.visibilityState!=="visible"||!mcp||$("v-kupon").hidden||!S.kpgl||!S.kpgl[0].some(r=>r[10]==="Acik"))return;await loadCanli();renderCoupons(...S.kpgl)},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mcp&&S.lastLoad&&Date.now()-S.lastLoad>300000)load(true)});
 $("slipClear").addEventListener("click",()=>{S.slip=[];saveSlip();renderSlip()});
 
@@ -1043,6 +1045,10 @@ function sysOf(d,mac,pz){
 }
 function sysDotsHTML(d,mac,pz){const v=sysOf(d,mac,pz);if(!v)return "";const n=v.filter(Boolean).length;
   return `<span class="sysd">${["a","b","c"].map((k,i)=>`<i class="sd sd-${k}${v[i]?"":" off"}" title="${esc(MOD[k].ad)}"></i>`).join("")}<em class="tw${n}">${n}/3</em></span>`}
+function liveOf(mac,pz){const r=(S.canli||[]).find(x=>x[0]===mac&&x[1]===pz);if(!r||r[4]==="Baslamadi"||r[4]==="Ertelendi")return"";
+  const c=r[10]==="Kazandi"?"lw":r[10]==="Kaybetti"?"ll":"lp",on=r[4]==="Canli";
+  return `<span class="lv ${c}">${on?"<i></i>":""}${esc(on?r[5]:"MS")} ${esc(r[7])}-${esc(r[8])} · İY ${esc(r[9])}</span>`}
+async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:L")).slice(1)}catch(e){S.canli=[]}}
 function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});
   const list=kp.slice(1).filter(r=>r[0]).reverse();
@@ -1053,7 +1059,7 @@ function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const card=r=>{const ss=sels[r[0]]||[],single=ss.length===1;return `<article class="card">
     <div class="top"><span class="lig">${esc(r[1])} · ${esc(r[2])} · ${esc(r[0])}</span>${badge(r[10])}</div>
     <div class="sum"><div><b>${esc(fmt(num(r[4])))}</b><span>Toplam oran</span></div><div><b>${esc(fmt(num(r[5])))}</b><span>Tutar (€)</span></div><div><b>${r[10]==="Acik"?esc(fmt(num(r[6]))):esc(fmt(num(r[12])))}</b><span>${r[10]==="Acik"?"Olası kazanç (€)":"Net (€)"}</span></div></div>
-    ${ss.map(({r:g,row})=>`<div class="sel" data-row="${row}"><div><b>${esc(g[3])}</b>${sysDotsHTML(g[0],g[3],g[4])}<div class="note">${esc(g[0])} · ${esc(LBL[g[4]]||g[4])}${g[10]?" · "+esc(g[10]==="Kazandi"?"Kazandı":g[10]==="Kaybetti"?"Kaybetti":"İade"):""}</div>
+    ${ss.map(({r:g,row})=>`<div class="sel" data-row="${row}"><div><b>${esc(g[3])}</b>${sysDotsHTML(g[0],g[3],g[4])}<div class="note">${esc(g[0])} · ${esc(LBL[g[4]]||g[4])}${g[10]?" · "+esc(g[10]==="Kazandi"?"Kazandı":g[10]==="Kaybetti"?"Kaybetti":"İade"):""}</div>${r[10]==="Acik"?liveOf(g[3],g[4]):""}
       ${!g[10]?`<div class="res-btns"><button data-res="Kazandi">Kazandı</button><button data-res="Kaybetti">Kaybetti</button><button data-res="Iade">İade</button></div>`:""}
       ${single&&!g[10]?`<div class="res-btns"><input type="number" inputmode="decimal" step="0.01" placeholder="Kapanış oranı" style="width:140px" value="${esc(g[8]||"")}" aria-label="Kapanış oranı"><button data-act="close">Kaydet</button></div>`:""}
       <span class="st note"></span></div><div class="odd">${esc(fmt(num(g[7])))}</div></div>`).join("")}

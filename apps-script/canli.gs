@@ -330,7 +330,7 @@ function canliGuncelle() {
     Object.keys(macOlay).forEach(m => macOlay[m].sec.forEach(x => liste.push({ id: String(macOlay[m].e.id), mac: m, pazar: x.pazar })));
     const js = JSON.stringify({ maclar: liste }), prl = PropertiesService.getScriptProperties();
     const eski = Number(prl.getProperty("liste_t") || 0);
-    if (liste.length && (prl.getProperty("liste_h") !== js || Date.now() - eski > 6 * 3600 * 1000)) {
+    if (liste.length && (prl.getProperty("liste_h") !== js || !/^200/.test(prl.getProperty("liste_kod") || "") || Date.now() - eski > 6 * 3600 * 1000)) {
       const rs = UrlFetchApp.fetch("https://ntfy.sh/" + konu() + "-liste", { method: "post", payload: js, contentType: "text/plain; charset=utf-8", muteHttpExceptions: true });
       const kod = rs.getResponseCode();
       prl.setProperty("liste_kod", String(kod) + " " + Utilities.formatDate(new Date(), "Europe/Amsterdam", "HH:mm"));

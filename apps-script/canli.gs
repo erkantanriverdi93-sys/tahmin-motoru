@@ -57,15 +57,23 @@ function canliGuncelle() {
   });
   let cs = ss.getSheetByName("Canli");
   if (!cs) cs = ss.insertSheet("Canli");
-  const cache = {}, satirlar = [], goruldu = {};
+  const cache = {}, satirlar = [], goruldu = {}, tani = [`secim ${secim.length} (bugun ${bugun})`];
   secim.forEach(s => {
     const [ev, dep] = s.mac.split(" - ");
     const p = s.tarih.split("."), key = ESPN[s.lig] + p[2] + p[1] + p[0];
     if (!cache[key]) {
-      try {
-        const res = UrlFetchApp.fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${ESPN[s.lig]}/scoreboard?dates=${p[2]}${p[1]}${p[0]}`, { muteHttpExceptions: true });
-        cache[key] = res.getResponseCode() === 200 ? (JSON.parse(res.getContentText()).events || []) : [];
-      } catch (e) { cache[key] = []; }
+      cache[key] = [];
+      const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${ESPN[s.lig]}/scoreboard`;
+      for (const url of [`${base}?dates=${p[2]}${p[1]}${p[0]}`, base]) {
+        try {
+          const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+          const code = res.getResponseCode();
+          const evs = code === 200 ? (JSON.parse(res.getContentText()).events || []) : [];
+          tani.push(`${ESPN[s.lig]} ${url === base ? "bugun" : "tarih"} ${code} ${evs.length}`);
+          evs.forEach(e => { if (!cache[key].some(x => x.id === e.id)) cache[key].push(e); });
+          if (evs.length) break;
+        } catch (e) { tani.push(`${ESPN[s.lig]} hata ${e}`); }
+      }
     }
     let best = null, bs = 0;
     cache[key].forEach(e => {
@@ -74,7 +82,7 @@ function canliGuncelle() {
       const sa = benzer(dep, a.team.displayName) || benzer(dep, a.team.shortDisplayName);
       if (((sh && sa) || Math.max(sh, sa) >= 2) && sh + sa > bs) { bs = sh + sa; best = { e, c, h, a }; }
     });
-    if (!best) return;
+    if (!best) { tani.push(`eslesmedi: ${s.mac} [${cache[key].map(e => e.name).join("; ").slice(0, 300)}]`); return; }
     const st = best.e.status, tip = st.type || {};
     let iy = 0;
     (best.c.details || []).forEach(d => {
@@ -102,4 +110,6 @@ function canliGuncelle() {
   cs.clearContents();
   cs.getRange(1, 1, 1, BASLIK.length).setValues([BASLIK]);
   if (satirlar.length) cs.getRange(2, 1, satirlar.length, BASLIK.length).setValues(satirlar);
+  cs.getRange(1, 14, 1, 1).setValue("Tani");
+  cs.getRange(2, 14, Math.max(1, tani.length), 1).setValues((tani.length ? tani : ["-"]).map(x => [String(x).slice(0, 500)]));
 }

@@ -227,6 +227,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
       <div class="days" id="days" role="toolbar" aria-label="Gün seç"></div>
     </div>
     <div class="mkbar" id="mkbar" role="toolbar" aria-label="Pazar seç"></div>
+    <div class="mkmenu" id="mkmenu" hidden></div>
     <div class="filters" id="filters" role="toolbar" aria-label="Filtre">
       <button aria-pressed="true" data-f="all">Tüm maçlar</button>
       <button aria-pressed="false" data-f="fav">Takip ettiklerim</button>
@@ -805,8 +806,11 @@ function renderMatches(rows){
     return `<button aria-pressed="${ds===S.day}" data-day="${ds}">${n?`<span class="cnt">${n}</span>`:""}<small>${ds===TODAY?"Bugün":t.getTime()===tmrw.getTime()?"Yarın":esc(t.toLocaleDateString("tr-TR",{weekday:"short"}))}</small><b>${pad(t.getDate())}.${pad(t.getMonth()+1)}</b></button>`}).join("");
   requestAnimationFrame(()=>{const b=$("days").querySelector('[aria-pressed="true"]');if(b)b.scrollIntoView({inline:"center",block:"nearest"})});
   const dl=dayList();
-  $("mkbar").innerHTML=`<button aria-pressed="${S.mk==="fix"}" data-mk="fix">Fikstür<small>${dl.length}</small></button><button aria-pressed="${S.mk==="guclu"}" data-mk="guclu">💪 Güçlü<small>${gucluList(dl).length}</small></button>`+COLS.map(m=>`<button aria-pressed="${S.mk===m}" data-mk="${esc(m)}">${esc(LBL[m])}<small>${dl.filter(r=>inList(r,m)).length}</small></button>`).join("");
-  $("filters").hidden=S.mk!=="fix";$("mktools").hidden=S.mk==="fix"||S.mk==="guclu";
+  const mkN=m=>m==="guclu"?gucluList(dl).length:dl.filter(r=>inList(r,m)).length,mkL=m=>m==="guclu"?"💪 Güçlü":LBL[m],cur=S.mk==="fix"?"guclu":S.mk;
+  $("mkbar").innerHTML=`<button aria-pressed="${S.mk==="fix"}" data-mk="fix">Fikstür<small>${dl.length}</small></button><button class="mkdd" aria-expanded="${!!S.mkOpen}" aria-pressed="${S.mk!=="fix"}" data-mkdd="1">${esc(mkL(cur))}<small>${mkN(cur)}</small><i>▾</i></button>`;
+  $("mkmenu").innerHTML=["guclu",...COLS].map(m=>`<button aria-pressed="${S.mk===m}" data-mk="${esc(m)}"><span>${esc(mkL(m))}</span><small>${mkN(m)}</small></button>`).join("");
+  $("mkmenu").hidden=!S.mkOpen;["matches","bugunMsg"].forEach(id=>$(id).classList.toggle("mkgizle",!!S.mkOpen));
+  $("filters").hidden=S.mk!=="fix"||!!S.mkOpen;$("mktools").hidden=S.mk==="fix"||S.mk==="guclu"||!!S.mkOpen;
   if(S.mk!=="fix")return renderMarket();
   let list=dl;
   if(S.filter==="fav")list=list.filter(r=>S.fav[keyOf(r)]);
@@ -874,7 +878,8 @@ function toggle(i){
   det.hidden=!det.hidden;row.setAttribute("aria-expanded",!det.hidden);
 }
 $("days").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b)return;S.day=b.dataset.day;renderMatches(null)});
-$("mkbar").addEventListener("click",e=>{const b=e.target.closest("[data-mk]");if(!b)return;S.mk=b.dataset.mk;$("mkImgSt").textContent="";renderMatches(null)});
+$("mkbar").addEventListener("click",e=>{if(e.target.closest("[data-mkdd]")){S.mkOpen=!S.mkOpen;return renderMatches(null)}const b=e.target.closest("[data-mk]");if(!b)return;S.mkOpen=false;S.mk=b.dataset.mk;$("mkImgSt").textContent="";renderMatches(null)});
+$("mkmenu").addEventListener("click",e=>{const b=e.target.closest("[data-mk]");if(!b)return;S.mkOpen=false;S.mk=b.dataset.mk;$("mkImgSt").textContent="";renderMatches(null)});
 $("filters").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;S.filter=b.dataset.f;for(const x of $("filters").children)x.setAttribute("aria-pressed",x===b);renderMatches(null)});
 $("matches").addEventListener("keydown",e=>{const row=e.target.closest(".match");if(row&&e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggle(+row.dataset.i)}});
 $("matches").addEventListener("input",e=>{const mr=e.target.closest(".mr");if(!mr||!e.target.matches('[data-f="odd"]'))return;setVerdict(mr,pOf(S.matches[+mr.dataset.i].r,rowMk(+mr.dataset.i)),num(e.target.value))});
@@ -1276,6 +1281,12 @@ button.gold,button.pri{background:#ececec;color:#0d0e10;border-color:#ececec}
 .days button{min-width:56px;min-height:42px;line-height:1.05}.days button b{font-size:17px}.days button small{font-size:11px}.days .cnt{top:2px;right:3px;font-size:9px}.days button[aria-pressed=true]::after{height:3px}
 .mkbar{gap:5px;margin-bottom:7px}.mkbar button{min-height:30px;padding:3px 10px;border-radius:9px;font-size:12.5px}.mkbar button small{margin-left:4px;font-size:11px}
 .filters{gap:5px;margin-bottom:9px}.filters button{min-height:26px;padding:2px 10px;font-size:12px}
+.mkbar .mkdd i{font-style:normal;margin-left:6px;font-size:10px;display:inline-block;transition:transform .15s}.mkbar .mkdd[aria-expanded=true] i{transform:rotate(180deg)}
+.mkmenu{display:flex;flex-direction:column;gap:5px;margin:0 0 10px}.mkmenu[hidden]{display:none}
+.mkmenu button{display:flex;justify-content:space-between;align-items:center;min-height:34px;padding:4px 12px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--ink);font-size:13px;font-weight:500;text-align:left}
+.mkmenu button small{color:var(--mint);font-weight:700;font-size:11.5px}
+.mkmenu button[aria-pressed=true]{background:#ececec;color:#0d0e10;border-color:#ececec}.mkmenu button[aria-pressed=true] small{color:#0d0e10}
+.mkgizle{display:none!important}
 @media(max-width:420px){.days button{min-width:50px}}
 </style>
 </body>

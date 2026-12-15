@@ -14,6 +14,7 @@ Atlas, Nabız ve Kıvılcım sistemlerinin test edilebilir Python hâli.
 | `tahmin/ogrenme.py` | Kendini yenileme: hata raporu (sistem × pazar × lig sapması, fazla eminlik), lojistik düzeltme (lig kaymasıyla) |
 | `tahmin/ayar_arama.py` | Her sistem lig bazında kendi ayarını seçer (Atlas zaman sönümü, Nabız son N maç, Kıvılcım gün penceresi) |
 | `tahmin/piyasa.py` | Piyasa görüşü: MS 2.5 oranından beklenen toplam gol; sistemler %70 ağırlıkla buna çekilir (oranlar football-data fixtures.csv'den otomatik) |
+| `tahmin/onkontrol.py` | Ön kontrol: motordan önce girdilerdeki hataları bulur, güvenli olanları düzeltir (aşağıya bakın) |
 | `tahmin/backtest.py` | Haftalık yeniden eğitimle ileriye dönük test |
 
 Veri: football-data.co.uk (11 lig; ŞL/AL/KL bu kaynakta yok).
@@ -58,3 +59,18 @@ Brier her sistem ve pazarda iyileşti (%0–2,1); yeşil isabet %44,5 → %52,3,
 (`ogren` her çalıştırmada son 52 haftadan öğrenir, `ogrenme.json` içinde `ust`). Hafta AO–AQ'ya yazılır;
 bu pazarlarda öneri kapısını uzman yerine üst model tutar. Test (08.2025–12.2026, 4.813 maç, aynı seçim sayısı):
 İY 2.5 %18,5→%22,0, MS 2.5 %64,5→%65,8, MS 4.5 %25,3→%26,6.
+
+## Ön kontrol (hata ayıklayıcı)
+`tahmin/onkontrol.py` motordan ayrıdır; `ogren` ve `hafta` her çalıştırmada önce bunu çalıştırır
+(`--kontrolsuz` ile kapatılır). Elle: `python -m tahmin kontrol --veri DATA --fikstur hafta.csv --ayarlar ayar.json --denetim denetim.json --ogrenme ogrenme.json`.
+
+| Girdi | Kendisi düzeltir | Sadece uyarır |
+|---|---|---|
+| Veri CSV'leri | HTML/boş/bozuk dosya → repodaki yedek; imkânsız skor (negatif, >15, İY > MS), çift maç satırı | yedeği olmayan bozuk dosya (kenara alınır), 10 günden eski veri |
+| hafta.csv | tarih → gg.aa.yyyy, saat → SS:DD, boşluklar, lig adı yazımı (Premier Lig, Bundesligaa), takım adı tek ve belirgin adaya (Borussia Dortmund → Dortmund) | tanınmayan lig, iki aday arasında kalan takım (Sheffield), ev = deplasman, çift satır, boş satır |
+| ayar.json | Türkçe pazar adı, uzman yazımı, "58%"/"0,60" eşik, eksik pazar ve sınır dışı eşik → başlangıç değeri | |
+| denetim.json | ±0,40 dışı değer kırpılır, geçersiz anahtar/sayı çıkarılır | |
+| ogrenme.json | okunamıyorsa kenara alınır, motor öğrenmesiz çalışır | |
+
+Satır sayısı ve sırası asla değişmez (çıktı Hafta'ya satır satır gider). Maç verisi hiç yoksa
+"kritik" olur, motor başlamaz (çıkış kodu 2). Sonuç `cikti/kontrol.json`'a ve ekrana yazılır.

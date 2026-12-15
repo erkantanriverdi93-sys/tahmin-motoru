@@ -8,9 +8,14 @@
   python -m tahmin rapor   --tahminler isabet.csv [--ayarlar ayar.json]   (en çok yanılınan 3 durum)
   python -m tahmin denetim --tahminler isabet.csv [--ayarlar ayar.json] [--onceki denetim.json] --cikti denetim.json
   (hafta komutuna --denetim denetim.json verilirse düzeltmeler uygulanır)
+  python -m tahmin kontrol --veri DATA [--fikstur hafta.csv] [--ayarlar ayar.json] [--denetim denetim.json]
+                           [--ogrenme ogrenme.json] [--cikti kontrol.json]
+  (ön kontrol: girdilerdeki hataları bulur, güvenli olanları düzeltir; kritik hatada çıkış kodu 2.
+   ogren ve hafta komutları bunu kendiliğinden önce çalıştırır; kapatmak için --kontrolsuz)
 """
 import argparse
 import json
+import sys
 from dataclasses import asdict
 from pathlib import Path
 
@@ -24,6 +29,7 @@ from .ogrenme import yukle as ogrenme_yukle
 from .sheet import ayar_oku, ayar_yaz, fikstur_oku, hafta_hesapla
 from .denetim import denetle
 from .denetim import yukle as denetim_yukle
+from .onkontrol import kontrol
 from .veri import fikstur_oranlari, hepsini_oku, indir
 
 SEZONLAR = ["2324", "2425", "2526", "2627"]
@@ -31,7 +37,7 @@ SEZONLAR = ["2324", "2425", "2526", "2627"]
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tahmin")
-    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest", "rapor", "denetim"])
+    ap.add_argument("komut", choices=["indir", "hafta", "ogren", "kalibre", "backtest", "rapor", "denetim", "kontrol"])
     ap.add_argument("--veri", type=Path)
     ap.add_argument("--fikstur", type=Path)
     ap.add_argument("--ayarlar", type=Path)
@@ -42,7 +48,21 @@ def main(argv=None):
     ap.add_argument("--onceki", type=Path, help="önceki denetim.json")
     ap.add_argument("--cikti", type=Path)
     ap.add_argument("--sezonlar", default=",".join(SEZONLAR))
+    ap.add_argument("--kontrolsuz", action="store_true", help="ogren/hafta öncesi ön kontrolü atla")
     a = ap.parse_args(argv)
+
+    if a.komut == "kontrol" or (a.komut in ("ogren", "hafta") and not a.kontrolsuz):
+        r = kontrol(a.veri, a.fikstur if a.komut != "ogren" else None, a.ayarlar if a.komut != "ogren" else None,
+                    a.denetim, a.ogrenme if a.komut != "ogren" else None)
+        print("\n".join(r.satirlar()))
+        hedef = a.cikti if a.komut == "kontrol" else (a.cikti / "kontrol.json" if a.komut == "hafta" else None)
+        if hedef:
+            hedef.parent.mkdir(parents=True, exist_ok=True)
+            hedef.write_text(json.dumps(r.sozluk(), ensure_ascii=False, indent=1))
+        if r.kritik:
+            sys.exit(2)
+        if a.komut == "kontrol":
+            return
 
     if a.komut == "indir":
         indir(a.veri, a.sezonlar.split(","))

@@ -736,13 +736,9 @@ function gucluSanalHTML(done){
   const pi=od.length?od.reduce((a,x)=>a+x.o,0)/od.length:NaN,fark=od.length?od.reduce((a,x)=>a+(x.o*x.p-1),0)/od.length:NaN;
   const netS=xs.reduce((a,x)=>a+(x.y===1?10*(1/x.p-1):-10),0),netP=od.reduce((a,x)=>a+(x.y===1?10*(x.o-1):-10),0);
   const c=v=>isNaN(v)?"":v>=0?"evg":"evb",sg=v=>isNaN(v)?"–":(v>=0?"+":"")+fmt(v,0);
-  return `<div class="acard"><h3>💪 Güçlü</h3><div class="sum sum2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-   <div><b>%${Math.round(100*h/xs.length)}</b><span>${h}/${xs.length}</span></div>
-   <div><b>@${fmt(adil)}</b><span>Sistem</span></div>
-   <div><b>${isNaN(pi)?"–":"@"+fmt(pi)}</b><span>Piyasa${od.length?` (${od.length})`:""}</span></div>
-   <div><b class="${c(fark)}">${isNaN(fark)?"–":(fark>=0?"+":"")+Math.round(100*fark)+"%"}</b><span>Fark</span></div>
-   <div><b class="${c(netS)}">${sg(netS)} €</b><span>Sistem oranıyla</span></div>
-   <div><b class="${c(netP)}">${od.length?sg(netP)+" €":"–"}</b><span>Piyasa oranıyla</span></div></div></div>`;
+  const cells=[[`%${Math.round(100*h/xs.length)}`,`${h}/${xs.length}`,""],["@"+fmt(adil),"Ort. oran",""],[sg(netS)+" €","10 € ile",c(netS)]];
+  if(od.length)cells.push([sg(netP)+" €","Piyasa oranıyla",c(netP)]);
+  return `<div class="acard"><h3>💪 Güçlü</h3><div class="sum sum2" style="grid-template-columns:repeat(${cells.length},minmax(0,1fr))">${cells.map(([v,l,k])=>`<div><b class="${k}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div></div>`;
 }
 function renderSistem(){
   const box=$("sistem"),all=(S.ss||[]).slice(1).filter(r=>r[1]&&r[5]);
@@ -756,14 +752,15 @@ function renderSistem(){
   const tiers=[["Yeşil","Yesil"],["Turuncu","Turuncu"],["Kırmızı","Kirmizi"]].map(([l,k])=>{const x=done.filter(r=>r[6]===k);return [l,x.length,x.filter(r=>num(r[13])===1).length]});
   const cell=(xs,i)=>{const x=xs.filter(r=>num(r[i])===1&&UZ[r[5]]==={10:"a",11:"b",12:"c"}[i]),h=x.filter(r=>num(r[13])===1).length;return x.length?`<td class="${h/x.length>=.6?"hi":h/x.length>=.45?"md":"lo"}">%${Math.round(100*h/x.length)}<small>${h}/${x.length}</small></td>`:`<td>–</td>`};
   const days=[...new Set(R.map(r=>r[1]))].sort((a,b)=>toDate(b)-toDate(a));
-  box.innerHTML=haftaHTML()+picksHTML()+`
-  <div class="acard sys3">${sys.map(x=>`<div class="${lead[1]&&x===lead?"lead":""}"><b>${x[1]?"%"+Math.round(100*x[2]/x[1]):"–"}</b><span>${esc(x[0])}${lead[1]&&x===lead?" 👑":""}</span><small>${x[2]}/${x[1]}</small></div>`).join("")}</div>
-  ${wait?`<p class="note" style="text-align:center">${wait} seçim sonuç bekliyor</p>`:""}
-  ${simHTML(done)}
+  const bar=(n,col,x,best,mark)=>{const r=x[1]?x[2]/x[1]:NaN;return `<div class="ib${best?" best":""}"><span class="in">${esc(n)}${mark||""}</span><span class="tr"><i style="width:${isNaN(r)?0:Math.round(100*r)}%;background:${col}"></i></span><b>${isNaN(r)?"–":"%"+Math.round(100*r)}${best?" 👑":""}</b><small>${x[1]?x[2]+"/"+x[1]:""}</small></div>`};
+  const SC={"Atlas":"#7fb2ff","Nabız":"#e06c75","Kıvılcım":"#e8c35b"},TC={"Yeşil":"var(--g3)","Turuncu":"var(--g2)","Kırmızı":"var(--g1)"};
+  const uzOf=n=>COLS.filter(c=>UZ[c]==={"Atlas":"a","Nabız":"b","Kıvılcım":"c"}[n]).map(c=>LBL[c]).join(" · ");
+  const sim=simHTML(done),hasOdd=/\d+\/[1-9]\d* tuttu/.test(sim);
+  box.innerHTML=`<div class="acard ipz"><h3>Sistemler<small>${wait?wait+" bekliyor":""}</small></h3>${sys.map(x=>bar(x[0],SC[x[0]],x,lead[1]&&x===lead)+`<div class="uzl">${esc(uzOf(x[0])||"—")}</div>`).join("")}</div>
+  <div class="acard ipz"><h3>Renk</h3>${tiers.map(x=>bar(x[0],TC[x[0]],x,false)).join("")}</div>
   ${gucluSanalHTML(done)}
-  <div class="acard"><h3>Renk</h3>${tiers.map(x=>barRow(x[0],x[1],x[2])).join("")}</div>
-  ${pazarHTML()}
-  <div class="acard"><h3>Günler</h3><table class="st3"><thead><tr><th></th><th>Atlas</th><th>Nabız</th><th>Kıvılcım</th></tr></thead><tbody>${days.map(d=>{const xs=done.filter(r=>r[1]===d);return `<tr><th>${esc(d.slice(0,5))}</th>${xs.length?cell(xs,10)+cell(xs,11)+cell(xs,12):`<td colspan="3">bekliyor</td>`}</tr>`}).join("")}</tbody></table></div>`;
+  ${hasOdd?sim:""}
+  <details class="acard sydt"><summary>Seçimler</summary>${picksHTML()}</details>`;
 }
 $("sistem").addEventListener("click",e=>{const d=e.target.closest("[data-pd]"),k=e.target.closest("[data-ps]");if(d){S.pd=d.dataset.pd;renderSistem()}else if(k){S.ps=k.dataset.ps;renderSistem()}});
 $("sistem").addEventListener("change",e=>{if(e.target.id!=="simStake")return;const v=num(e.target.value);if(v>0){try{localStorage.setItem("sim-v1",v)}catch(_){}renderSistem()}});
@@ -1468,6 +1465,8 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .db .tr{position:relative;height:12px;background:#1c1d21;border-radius:4px}.db .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.db .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
 .db b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.db small{color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}.db em{font-style:normal;font-size:12px;text-align:right;white-space:nowrap}
 .ok{color:var(--g3)}.dz{color:var(--g2)}.iz{color:var(--mute)}.az{color:var(--mute)}.ipz h3 small.dz,.ipz h3 small.iz,.ipz h3 small.ok{font:600 12px Inter,sans-serif}
+.uzl{margin:-2px 0 6px 86px;font-size:11px;color:var(--mute)}
+.sydt{padding:12px 14px}.sydt>summary{cursor:pointer;font-family:"Instrument Serif",serif;font-size:20px;list-style:none;display:flex;justify-content:space-between}.sydt>summary::after{content:"▾";color:var(--mute);font-size:14px}.sydt[open]>summary::after{transform:rotate(180deg)}.sydt>summary::-webkit-details-marker{display:none}.sydt .acard{border:0;padding:8px 0 0;background:transparent}
 </style>
 </body>
 </html>

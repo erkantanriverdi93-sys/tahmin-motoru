@@ -1174,7 +1174,7 @@ function liveOf(mac,pz){const r=(S.canli||[]).find(x=>x[0]===mac&&x[1]===pz);if(
   return `<span class="lv ${c}">${on?"<i></i>":""}${esc(on?r[5]:"MS")} ${esc(r[7])}-${esc(r[8])} · İY ${esc(r[9])}${esc(pt)}</span>`}
 function kupLive(id){const r=(S.canli||[]).find(x=>x[17]===id);if(!r)return"";const p=num(r[18]),v=num(r[19]);if(!(p>=0))return"";
   return `<div><span class="lv lp">%${esc(String(p<0.1?Math.round(p*1000)/10:Math.round(p*100)).replace(".",","))} · Cash out ≥ ${esc(fmt(v))} €</span></div>`}
-async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:AF")).slice(1)}catch(e){S.canli=[]}}
+async function loadCanli(){if(!mcp)return;try{S.canli=(await get("Canli!A1:AJ")).slice(1)}catch(e){S.canli=[]}}
 function renderCoupons(kp,gl){S.kpgl=[kp,gl];
   const sels={};gl.forEach((r,i)=>{if(i&&r[18])(sels[r[18]]=sels[r[18]]||[]).push({r,row:i+1})});
   const list=kp.slice(1).filter(r=>r[0]).reverse();
@@ -1257,10 +1257,16 @@ function renderCanli(){const box=$("canli");if(!box||!S.week)return;
   const gsr=sec.flatMap(([ad,k,l])=>l.map(x=>[TODAY,k,x.r[3],x.r[4],x.m])),gk=JSON.stringify(gsr);
   if(mcp&&gsr.length&&S.gsKey!==gk){S.gsKey=gk;const n=Math.max(gsr.length,S.gsLen||0);S.gsLen=gsr.length;const v=[["Tarih","Liste","Ev","Dep","Pazar"],...gsr];while(v.length<n+1)v.push(["","","","",""]);
     call("update_values",{spreadsheetId:SID,range:`'Gunun Secimleri'!A1:E${n+1}`,values:v}).catch(()=>{S.gsKey=""})}
-  const all=(S.canli||[]).filter(x=>x[24]).map(x=>{const r=rows.find(r=>r[3]===x[24]&&r[4]===x[25]);return {x,lg:r?r[2]:"",t:r?r[1]:""}});
+  const all=(S.canli||[]).filter(x=>x[24]).map(x=>{const r=rows.find(r=>r[3]===x[24]&&r[4]===x[25]);return {x,r,lg:r?r[2]:"",t:r?r[1]:""}});
   const ord={"Canli":0,"Bitti":1};all.sort((a,b)=>(ord[a.x[26]]??2)-(ord[b.x[26]]??2)||String(a.lg).localeCompare(String(b.lg)));
   const nLive=all.filter(a=>a.x[26]==="Canli").length;
-  const allH=all.length?`<article class="card lvall"><div class="top"><span class="lig">⚽ Tüm maçlar</span><span class="note">${nLive?`<i class="lvd"></i>${nLive} canlı`:all.length}</span></div>${all.map(({x,lg})=>{const L=LG.find(l=>l[0]===lg),on=x[26]==="Canli";return `<div class="lvr${on?" on":""}"><span class="lt">${on?esc(x[27]):x[26]==="Bitti"?"MS":"⛔"}</span><span class="lm"><b>${esc(x[24])}</b><b>${esc(x[25])}</b><small>${esc(L?L[2]:lg)}</small></span><span class="ls"><b>${esc(x[29])}</b><b>${esc(x[30])}</b><small>İY ${esc(x[31])}</small></span></div>`}).join("")}</article>`:"";
+  /* Canlı gol ihtimali: maç öncesi beklenen gol + canlı şutlar, kalan süre için Poisson */
+  const dk=x=>{const d=String(x[27]||"");if(/HT|Devre/i.test(d))return 45;const m=d.match(/(\d+)/);return m?Math.min(+m[1],90):(+x[28]>=2?60:20)};
+  const kalanG=({x,r})=>{const el=dk(x),rem=Math.max(1,94-el-(+x[28]>=2||el>=45?0:4)),pre=(num(r&&r[11])>0?num(r[11]):2.7)/94;
+    const si=num(x[32])+num(x[33]),ts=num(x[34])+num(x[35]),hasS=!isNaN(si)&&si>=0&&x[32]!=="";
+    const lv=hasS?(0.30*si+0.03*Math.max(0,(isNaN(ts)?si:ts)-si))/Math.max(el,10):pre,lvC=Math.min(Math.max(lv,pre*.4),pre*2.5),w=hasS?el/(el+45):0;
+    const lam=rem*((1-w)*pre+w*lvC);const P0=Math.exp(-lam),P1=P0*lam;return {lam,p1:1-P0,p2:1-P0-P1,hasS}};
+  const allH=all.length?`<article class="card lvall"><div class="top"><span class="lig">⚽ Tüm maçlar</span><span class="note">${nLive?`<i class="lvd"></i>${nLive} canlı`:all.length}</span></div>${all.map(({x,lg})=>{const L=LG.find(l=>l[0]===lg),on=x[26]==="Canli";return `<div class="lvr${on?" on":""}"><span class="lt">${on?esc(x[27]):x[26]==="Bitti"?"MS":"⛔"}</span><span class="lm"><b>${esc(x[24])}</b><b>${esc(x[25])}</b><small>${esc(L?L[2]:lg)}</small></span><span class="ls"><b>${esc(x[29])}</b><b>${esc(x[30])}</b><small>İY ${esc(x[31])}</small></span>${on?(()=>{const k=kalanG({x,r:rows.find(r=>r[3]===x[24]&&r[4]===x[25])}),g=num(x[29])+num(x[30]),c=p=>p>=.65?"hi":p>=.45?"md":"lo";return `<div class="lvk"><span class="${c(k.p1)}">MS ${g}.5 Üst %${Math.round(100*k.p1)}${k.p1>=.65?" ✓":""}</span><span class="${c(k.p2)}">MS ${g+1}.5 Üst %${Math.round(100*k.p2)}</span><small>xG kalan ${fmt(k.lam)}${k.hasS?` · isabetli ${esc(x[32])}-${esc(x[33])}`:""}</small></div>`})():""}</div>`}).join("")}</article>`:"";
   box.innerHTML=allH+sec.map(([ad,k,l])=>{const its=l.map(item).sort((a,b)=>a.o-b.o);return `<article class="card"><div class="top"><span class="lig">${esc(ad)}</span><span class="note">${l.length}</span></div>${its.map(i=>i.h).join("")||`<p class="note">—</p>`}</article>`}).join("");
 }
 
@@ -1476,6 +1482,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .lvall .lm{display:flex;flex-direction:column;line-height:1.3;min-width:0}.lvall .lm b,.lvall .ls b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lvall small{font-size:11px;color:var(--mute)}
 .lvall .ls{display:flex;flex-direction:column;align-items:flex-end;line-height:1.3;font-variant-numeric:tabular-nums}.lvall .lvr.on .ls b{color:var(--g3)}
 .lvd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g3);margin-right:5px;animation:lvp 1.4s infinite}@keyframes lvp{50%{opacity:.3}}
+.lvall .lvk{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}.lvall .lvk span{padding:2px 7px;border-radius:6px;border:1px solid var(--line);font-weight:600}.lvall .lvk .hi{color:var(--g3);border-color:rgba(95,211,155,.5);background:rgba(95,211,155,.1)}.lvall .lvk .md{color:var(--g2)}.lvall .lvk .lo{color:var(--mute)}
 </style>
 </body>
 </html>

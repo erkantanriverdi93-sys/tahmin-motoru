@@ -43,6 +43,22 @@ def olaylar_al(c, hid):
     return out
 
 
+def istat(t):
+    """Canlı istatistik: isabetli ve toplam şut (ESPN adları değişebilir)."""
+    out = {}
+    for x in t.get("statistics") or []:
+        ad = str(x.get("name") or x.get("abbreviation") or "")
+        try:
+            v = float(str(x.get("displayValue", "")).replace("%", ""))
+        except ValueError:
+            continue
+        if ad in ("shotsOnTarget", "onTargetShots", "SOT", "ST"):
+            out["is"] = v
+        elif ad in ("totalShots", "shots", "SH"):
+            out["s"] = v
+    return out
+
+
 def main(cikti):
     ams = datetime.now(timezone.utc) + timedelta(hours=1)
     gunler = [(ams - timedelta(days=1)).strftime("%Y%m%d"), ams.strftime("%Y%m%d")]
@@ -67,6 +83,7 @@ def main(cikti):
                     "h": {"n": h["team"].get("displayName", ""), "s": h["team"].get("shortDisplayName", ""), "g": int(h.get("score") or 0)},
                     "a": {"n": a["team"].get("displayName", ""), "s": a["team"].get("shortDisplayName", ""), "g": int(a.get("score") or 0)},
                     "iy": iy_gol(c), "ol": olaylar_al(c, str(h.get("id") or h["team"].get("id") or "")),
+                    "st": {"h": istat(h), "a": istat(a)},
                 })
     out = {"guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "olaylar": olaylar, "tani": tani}
     with open(cikti, "w", encoding="utf8") as f:

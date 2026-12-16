@@ -1269,15 +1269,17 @@ async function loadDenetim(){try{const [d,a]=await Promise.all([get("Denetim!A1:
 function renderDenetim(){
   const box=$("denetim");if(!box)return;const R=S.dn||[];
   if(!R.length){box.innerHTML=`<p class="msg">Kayıt yok.</p>`;return}
-  const son=R.map(r=>r[0]).sort((a,b)=>toDate(b)-toDate(a))[0],L=R.filter(r=>r[0]===son);
-  const pu=b=>{const x=num(b);if(!x)return 0;const z=Math.log(.6/.4)+x;return Math.round((1/(1+Math.exp(-z))-.6)*1000)/10};
-  const K={"Düzeltildi":"lo","İzleniyor":"md","Şans":"hi","Veri az":"bz"};
-  const cnt=k=>L.filter(r=>r[8]===k).length;
-  const aktif=S.dna||[];
-  const sis=["Atlas","Nabız","Kıvılcım"].map(n=>{const xs=L.filter(r=>r[1]===n).sort((a,b)=>({"Düzeltildi":0,"İzleniyor":1,"Şans":2,"Veri az":3}[a[8]]??4)-({"Düzeltildi":0,"İzleniyor":1,"Şans":2,"Veri az":3}[b[8]]??4));
-    const kn={"Atlas":"Atlas","Nabız":"Nabiz","Kıvılcım":"Kivilcim"}[n],ak=aktif.filter(a=>String(a[0]).startsWith(kn+"|")).length;
-    return `<section class="league mkc dnc" data-k="dn-${esc(kn)}"><div class="lh"><span class="ico" style="background:${ak?"var(--g1)":"var(--neon2)"}">${ak}</span><div class="nm">${esc(n)}</div></div><div class="t5b"><table class="st3"><thead><tr><th>Pazar</th><th>n</th><th>Beklenen</th><th>Gerçek</th><th>Karar</th><th>±</th></tr></thead><tbody>${xs.map(r=>{const p=pu(r[9]);return `<tr><th>${esc(r[2])}${r[3]&&r[3]!=="*"?`<small> · ${esc(r[3])}</small>`:""}</th><td>${esc(r[4])}</td><td>%${Math.round(num(r[5])*100)}</td><td>%${Math.round(num(r[6])*100)}</td><td class="${K[r[8]]||""}">${esc(r[8])}</td><td>${p?(p>0?"+":"")+p:"–"}</td></tr>`}).join("")||`<tr><td colspan="6">—</td></tr>`}</tbody></table></div></section>`}).join("");
-  box.innerHTML=`<div class="acard sys3"><div><b>${cnt("Düzeltildi")}</b><span>Düzeltildi</span></div><div><b>${cnt("İzleniyor")}</b><span>İzleniyor</span></div><div><b>${cnt("Şans")}</b><span>Şans</span></div></div><p class="note" style="text-align:center">${esc(son)}</p>`+sis;
+  const son=R.map(r=>r[0]).sort((a,b)=>toDate(b)-toDate(a))[0],L=R.filter(r=>r[0]===son&&(!r[3]||r[3]==="*"));
+  const SY=[["Atlas","Atlas","#7fb2ff"],["Nabız","Nabiz","#e06c75"],["Kıvılcım","Kivilcim","#e8c35b"]];
+  const ST={"Düzeltildi":["⚙","dz","Düzeltildi"],"İzleniyor":["👁","iz","İzleniyor"],"Şans":["✓","ok","Normal"],"Veri az":["·","az","Veri az"]};
+  const cnt=k=>L.filter(r=>r[8]===k).length,lg=x=>Math.log(x/(1-x));
+  const mks=[...new Set(L.map(r=>r[2]))].map(m=>{const xs=SY.map(([n,kn,col])=>{const r=L.find(r=>r[1]===n&&r[2]===m);return r?{n,col,e:num(r[5]),g:num(r[6]),n0:num(r[4]),k:r[8],d:num(r[9])}:null}).filter(Boolean);
+    return {m,xs,w:Math.min(...xs.map(x=>({"Düzeltildi":0,"İzleniyor":1,"Şans":2,"Veri az":3}[x.k]??4)))}}).sort((a,b)=>a.w-b.w);
+  const pt=x=>{if(!x.d||!(x.e>0&&x.e<1))return "";const v=Math.round((1/(1+Math.exp(-(lg(x.e)+x.d)))-x.e)*1000)/10;return (v>0?"+":"")+String(v).replace(".",",")};
+  const row=x=>{const s=ST[x.k]||["",""," "+x.k];const mx=Math.max(x.e,x.g,.05);return `<div class="db"><span class="in">${esc(x.n)}</span><span class="tr"><i style="width:${Math.round(100*x.g)}%;background:${x.col}"></i><u style="left:${Math.round(100*x.e)}%"></u></span><b>%${Math.round(100*x.g)}</b><small>%${Math.round(100*x.e)}</small><em class="${s[1]}">${s[0]}${x.k==="Düzeltildi"?" "+pt(x):""}</em></div>`};
+  box.innerHTML=`<div class="acard dsum"><div class="ok"><b>${cnt("Şans")}</b><span>✓ Normal</span></div><div class="dz"><b>${cnt("Düzeltildi")}</b><span>⚙ Düzeltildi</span></div><div class="iz"><b>${cnt("İzleniyor")}</b><span>👁 İzleniyor</span></div></div>
+  <div class="ilg"><span><i style="background:var(--ink);opacity:.5"></i>Gerçek</span><span><u></u>Beklenen</span><span>${esc(son)} · ${esc(String(L[0]&&L[0][4]||""))} maç</span></div>
+  ${mks.map(m=>`<div class="acard ipz"><h3>${esc(m.m)}${m.w===0?`<small class="dz">⚙ düzeltme aktif</small>`:m.w===1?`<small class="iz">👁 izleniyor</small>`:`<small class="ok">✓</small>`}</h3>${m.xs.map(row).join("")}</div>`).join("")}`;
 }
 
 /* ---------- Açılır/kapanır kategoriler ---------- */
@@ -1461,6 +1463,11 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .ib{display:grid;grid-template-columns:78px minmax(0,1fr) 62px 44px;align-items:center;gap:8px;padding:4px 0;font-size:13px}.ib .in{color:var(--mute);white-space:nowrap}.ib.best .in{color:var(--ink)}
 .ib .tr{position:relative;height:12px;background:#1c1d21;border-radius:4px}.ib .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.ib .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}
 .ib b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.ib small{color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+.dsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px}.dsum div{text-align:center}.dsum b{display:block;font-family:"Instrument Serif",serif;font-weight:400;font-size:28px}.dsum span{font-size:12px;color:var(--mute)}
+.db{display:grid;grid-template-columns:70px minmax(0,1fr) 38px 34px 52px;align-items:center;gap:8px;padding:4px 0;font-size:13px}.db .in{color:var(--mute)}
+.db .tr{position:relative;height:12px;background:#1c1d21;border-radius:4px}.db .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.db .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.db b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.db small{color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}.db em{font-style:normal;font-size:12px;text-align:right;white-space:nowrap}
+.ok{color:var(--g3)}.dz{color:var(--g2)}.iz{color:var(--mute)}.az{color:var(--mute)}.ipz h3 small.dz,.ipz h3 small.iz,.ipz h3 small.ok{font:600 12px Inter,sans-serif}
 </style>
 </body>
 </html>

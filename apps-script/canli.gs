@@ -10,7 +10,14 @@ const ESPN = {
   "Serie A": "ita.1", "Ligue 1": "fra.1", "Eredivisie": "ned.1",
   "Belcika": "bel.1", "Portekiz": "por.1",
   "Sampiyonlar Ligi": "uefa.champions", "Şampiyonlar Ligi": "uefa.champions",
-  "Avrupa Ligi": "uefa.europa", "Konferans Ligi": "uefa.europa.conf"
+  "Avrupa Ligi": "uefa.europa", "Konferans Ligi": "uefa.europa.conf",
+  "FA Cup": "eng.fa", "EFL Cup": "eng.league_cup", "DFB-Pokal": "ger.dfb_pokal",
+  "Copa del Rey": "esp.copa_del_rey", "Coppa Italia": "ita.coppa_italia",
+  "Coupe de France": "fra.coupe_de_france", "KNVB Beker": "ned.cup",
+  "Taca de Portugal": "por.taca.portugal", "Turkiye Kupasi": "tur.cup", "Belcika Kupasi": "bel.cup",
+  "Kadin Sampiyonlar Ligi": "uefa.wchampions", "Kadin WSL": "eng.w.1", "Kadin Liga F": "esp.w.1",
+  "Kadin Bundesliga": "ger.w.1", "Kadin Premiere Ligue": "fra.w.1", "Kadin Serie A": "ita.w.1",
+  "Kadin Eredivisie": "ned.w.1"
 };
 const BASLIK = ["Mac", "Pazar", "Lig", "Tarih", "Durum", "Dakika", "Periyot", "Ev", "Dep", "IY Gol", "Sonuc", "Guncelleme", "Ihtimal"];
 const IY_PAY = 0.45;

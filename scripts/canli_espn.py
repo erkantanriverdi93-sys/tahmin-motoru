@@ -3,7 +3,11 @@ import json, sys, urllib.request, gzip
 from datetime import datetime, timedelta, timezone
 
 LIGLER = ["tur.1", "eng.1", "eng.2", "ger.1", "ger.2", "esp.1", "ita.1", "fra.1", "ned.1",
-          "bel.1", "por.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"]
+          "bel.1", "por.1", "uefa.champions", "uefa.europa", "uefa.europa.conf",
+          # kupalar ve kadın ligleri (16.12.2026)
+          "eng.fa", "eng.league_cup", "ger.dfb_pokal", "esp.copa_del_rey", "ita.coppa_italia",
+          "fra.coupe_de_france", "ned.cup", "por.taca.portugal", "tur.cup", "bel.cup",
+          "uefa.wchampions", "eng.w.1", "esp.w.1", "ger.w.1", "fra.w.1", "ita.w.1", "ned.w.1"]
 
 
 def al(url):

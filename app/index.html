@@ -837,16 +837,15 @@ function renderMatches(rows){
       <div class="pp">${esc(pct(p))}</div>
     </div>`};
   let html="",fixHtml="";
-  /* Güçlü */
-  const G=gucluList(dl);
-  html+=`<section class="league mkc" data-k="guclu">${head(G.length,"💪 Güçlü")}${G.length?COLS.filter(m=>G.some(x=>x.m===m)).map(m=>{const l=G.filter(x=>x.m===m);return `<section class="league gsub" data-k="guclu-${esc(m)}">${head(l.length,LBL[m])}${l.map(({r},k)=>mrow(r,m,add(r,[m]),k,{g:1,gs:1})).join("")}</section>`}).join(""):`<p class="msg mkbos">Uygun maç yok.</p>`}</section>`;
-  /* Pazarlar */
+  /* Güçlü: pazarlar */
+  const G=gucluList(dl),gK=new Set(G.map(x=>keyOf(x.r)+"|"+x.m));let inner="",tot=0;
   for(const m of COLS){
     const list=dl.filter(r=>inList(r,m)&&!bad(r)).sort((a,b)=>(pickers(b,m).length-pickers(a,m).length)||(split(a,m)-split(b,m))||(pOf(b,m)-pOf(a,m)));
     list.push(...dl.filter(r=>frozen(r,m)&&pickers(r,m).length&&!bad(r)).sort((a,b)=>pOf(b,m)-pOf(a,m)));
-    if(!list.length)continue;
-    html+=`<section class="league mkc" data-k="${esc(m)}">${head(list.length,LBL[m],m)}`+list.map((r,k)=>{const n=pickers(r,m).length,fz=frozen(r,m),hd=k>0&&(pickers(list[k-1],m).length!==n||frozen(list[k-1],m)!==fz)?`<div class="grp g${fz?0:n}"></div>`:"";return hd+mrow(r,m,add(r,[m]),k,{fz,split:split(r,m)})}).join("")+`</section>`;
+    if(!list.length)continue;tot+=list.length;
+    inner+=`<section class="league gsub" data-k="guclu-${esc(m)}">${head(list.length,LBL[m],m)}`+list.map((r,k)=>{const n=pickers(r,m).length,fz=frozen(r,m),hd=k>0&&(pickers(list[k-1],m).length!==n||frozen(list[k-1],m)!==fz)?`<div class="grp g${fz?0:n}"></div>`:"",g=gK.has(keyOf(r)+"|"+m)?1:0;return hd+mrow(r,m,add(r,[m]),k,{fz,split:split(r,m),g,gs:g})}).join("")+`</section>`;
   }
+  html+=`<section class="league mkc" data-k="guclu">${head(tot,"💪 Güçlü")}${inner||`<p class="msg mkbos">Uygun maç yok.</p>`}</section>`;
   /* Fikstür */
   const order=LG.map(l=>l[0]),fx=[...dl].sort((x,y)=>{const a=order.indexOf(x[2]),b=order.indexOf(y[2]);return (a<0?99:a)-(b<0?99:b)||String(x[1]).localeCompare(String(y[1]))||String(x[3]).localeCompare(String(y[3]))});
   const groups=[];fx.forEach(r=>{let g=groups[groups.length-1];if(!g||g.lig!==r[2]){g={lig:r[2],items:[]};groups.push(g)}g.items.push(add(r,marketsOf(r)))});

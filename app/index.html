@@ -333,6 +333,7 @@ h2.sec{margin:6px 0 8px;font-size:24px}
 .wkbar{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.wkbar button{flex:none;min-height:40px}.wkbar button[aria-pressed=true]{background:var(--neon);color:#04140a;border-color:var(--neon);font-weight:700}
 .mr .mt span.xg,.t5r small.xg{display:block;color:var(--neon2);font-variant-numeric:tabular-nums}
 .slipbar,#slip,#gate{display:none!important}
+.league.gsub{margin:8px 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.league.gsub>.lh{padding:8px 12px}
 .kupup{display:flex;gap:10px;align-items:center;margin:0 0 12px}.kupup .up{cursor:pointer}.kpv .lg{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.kpv .lg:first-of-type{border-top:0}.kpv .pz{font-size:13px;color:var(--mute)}.kpv .pz i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}.kpv .od{font-variant-numeric:tabular-nums;font-weight:700}.kpv .tot{display:flex;justify-content:space-between;margin-top:10px;font-weight:700}.kpv .act{display:flex;gap:8px;margin-top:12px}.kpv .warn{color:var(--g1);font-size:12.5px}
 .acard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
 .acard h3{margin:0 0 2px;font-size:22px}.acard .note{margin:0 0 8px}
@@ -832,13 +833,13 @@ function renderMatches(rows){
   const head=(n,ad,m)=>`<div class="lh"><span class="ico" style="background:var(--neon2)">${esc(String(n))}</span><div class="nm">${esc(ad)}</div></div>`;
   const mrow=(r,m,i,k,extra)=>{const p=pOf(r,m),L=LG.find(l=>l[0]===r[2]);return `<div class="mr ${extra.fz?"tf":ledOf(r,m)}${k===0?" top1":""}${extra.split?" split":""}" data-i="${i}">
       <span class="rk">${k+1}</span>
-      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${extra.g?`${esc(LBL[m])} · `:""}${esc(r[1])} · ${esc(L?L[2]:r[2])}</span><span class="xg">${esc(xgTxt(r,m,UZ[m]||"a"))}</span>${extra.g?`<span class="gor"><b>@${esc(fmt(1/p))}</b> · en az @${esc(fmt(minOddEV(p)))}</span>`:""}</div>
+      <div class="mt"><b>${esc(r[3])} – ${esc(r[4])}</b><span>${extra.g&&!extra.gs?`${esc(LBL[m])} · `:""}${esc(r[1])} · ${esc(L?L[2]:r[2])}</span><span class="xg">${esc(xgTxt(r,m,UZ[m]||"a"))}</span>${extra.g?`<span class="gor"><b>@${esc(fmt(1/p))}</b> · en az @${esc(fmt(minOddEV(p)))}</span>`:""}</div>
       <div class="pp">${esc(pct(p))}</div>
     </div>`};
   let html="",fixHtml="";
   /* Güçlü */
   const G=gucluList(dl);
-  html+=`<section class="league mkc" data-k="guclu">${head(G.length,"💪 Güçlü")}${G.length?G.map(({r,m},k)=>mrow(r,m,add(r,[m]),k,{g:1})).join(""):`<p class="msg mkbos">Uygun maç yok.</p>`}</section>`;
+  html+=`<section class="league mkc" data-k="guclu">${head(G.length,"💪 Güçlü")}${G.length?COLS.filter(m=>G.some(x=>x.m===m)).map(m=>{const l=G.filter(x=>x.m===m);return `<section class="league gsub" data-k="guclu-${esc(m)}">${head(l.length,LBL[m])}${l.map(({r},k)=>mrow(r,m,add(r,[m]),k,{g:1,gs:1})).join("")}</section>`}).join(""):`<p class="msg mkbos">Uygun maç yok.</p>`}</section>`;
   /* Pazarlar */
   for(const m of COLS){
     const list=dl.filter(r=>inList(r,m)&&!bad(r)).sort((a,b)=>(pickers(b,m).length-pickers(a,m).length)||(split(a,m)-split(b,m))||(pOf(b,m)-pOf(a,m)));

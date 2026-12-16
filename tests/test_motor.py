@@ -325,3 +325,21 @@ def test_sut_tabanli_xg(tmp_path):
     d = csv_oku(p)
     assert abs(d.evxg.iloc[0] - (0.34 * 6 - 0.017 * 9)) < 1e-9
     assert abs(d.depxg.iloc[0] - (0.34 * 3 - 0.017 * 5)) < 1e-9
+
+
+def test_sadece_uzman_esigi_korur():
+    import numpy as np
+    import pandas as pd
+    from tahmin.kalibrasyon import guncelle
+    from tahmin.konsey import Ayarlar
+    rng = np.random.default_rng(5)
+    n = 200
+    y = rng.integers(0, 2, n)
+    nab = np.where(y == 1, rng.uniform(0.4, 0.6, n), rng.uniform(0.3, 0.45, n))
+    atl = rng.uniform(0.3, 0.6, n)
+    d = pd.DataFrame({"pazar": "IY 1.5 Ust", "y": y, "Atlas": atl, "Nabiz": nab, "Kivilcim": atl, "oran": np.nan})
+    a = Ayarlar()
+    a.uzman["IY 1.5 Ust"] = "Atlas"
+    yeni, _ = guncelle(d, a, esik_ayarla=False)
+    assert yeni.uzman["IY 1.5 Ust"] == "Nabiz"
+    assert yeni.esik["IY 1.5 Ust"] == a.esik["IY 1.5 Ust"]

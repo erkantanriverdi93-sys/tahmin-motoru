@@ -15,11 +15,12 @@ MIN_MAC = 50
 MIN_ORANLI = 30
 MAX_ADIM = 0.02
 HEDEF_ISABET = 0.70
-HISTEREZIS = 0.005  # yeni uzman Brier'de en az %0,5 daha iyi olmalı
-# 👑 kuralı: eşiği geçtiği seçimlerde uzmandan belirgin daha çok tutturan sistem uzman olur
+HISTEREZIS = 0.0  # Brier'de daha iyi olan uzman olur (yalnızca isabet karşılaştırılamazsa)
+# 👑 kuralı (Erkan, 16.12.2026): aynı eşikte uzmandan daha çok tutturan sistem uzman olur.
+# Uzman 2–3 günde bir yenilenir; eşik yalnızca haftalık çalıştırmada değişir.
 TAC_MIN_SECIM = 20      # adayın en az bu kadar seçimi olmalı
-TAC_FARK = 0.05         # isabet farkı en az 5 puan
-TAC_BRIER_TOLERANS = 0.01  # adayın Brier'i uzmandan en fazla %1 kötü olabilir
+TAC_FARK = 0.01         # isabet farkı en az 1 puan (gürültüyle gidip gelmesin)
+TAC_BRIER_TOLERANS = 0.03  # adayın Brier'i uzmandan en fazla %3 kötü olabilir
 
 
 @dataclass
@@ -71,7 +72,7 @@ def _tac(d: pd.DataFrame, y: np.ndarray, b: dict, mevcut: str, esik: float) -> t
     return en_iyi, en_iyi != mevcut
 
 
-def guncelle(sonuclar: pd.DataFrame, ayar: Ayarlar) -> tuple[Ayarlar, list[Degisiklik]]:
+def guncelle(sonuclar: pd.DataFrame, ayar: Ayarlar, esik_ayarla: bool = True) -> tuple[Ayarlar, list[Degisiklik]]:
     """sonuclar: her satır bir maç-pazar; kolonlar: pazar, y (1/0), Atlas, Nabiz, Kivilcim, oran."""
     yeni = Ayarlar(dict(ayar.uzman), dict(ayar.esik))
     log = []
@@ -83,11 +84,15 @@ def guncelle(sonuclar: pd.DataFrame, ayar: Ayarlar) -> tuple[Ayarlar, list[Degis
         b = {m: brier(d[m].to_numpy(float), y) for m in MODELLER}
         uz = min(b, key=b.get)
         mevcut = ayar.uzman[pazar]
-        if b[uz] > b[mevcut] * (1 - HISTEREZIS):
-            uz = mevcut  # küçük farkla uzman değişmez
-        neden_tac = False
-        if uz == mevcut:
-            uz, neden_tac = _tac(d, y, b, mevcut, float(ayar.esik[pazar]))
+        # önce isabet: aynı eşikte daha çok tutturan sistem uzman olur
+        uz_tac, neden_tac = _tac(d, y, b, mevcut, float(ayar.esik[pazar]))
+        if neden_tac:
+            uz = uz_tac
+        else:
+            e_ = float(ayar.esik[pazar])
+            karsilastirilabilir = (d[mevcut].to_numpy(float) >= e_).sum() >= TAC_MIN_SECIM
+            if karsilastirilabilir or b[uz] > b[mevcut] * (1 - HISTEREZIS):
+                uz = mevcut
         p = d[uz].to_numpy(float)
         oran = d.oran.to_numpy(float) if "oran" in d else np.full(len(d), np.nan)
         e0 = round(float(ayar.esik[pazar]), 3)
@@ -106,7 +111,7 @@ def guncelle(sonuclar: pd.DataFrame, ayar: Ayarlar) -> tuple[Ayarlar, list[Degis
             # oran yoksa: tabana göre isabet artışının z skoru (seçicilik + hacim dengesi)
             return (isabet - taban) * np.sqrt(n) / np.sqrt(max(taban * (1 - taban), 1e-6))
 
-        en_iyi = max(adaylar, key=puan)
+        en_iyi = max(adaylar, key=puan) if esik_ayarla else e0
         yeni.uzman[pazar] = uz
         yeni.esik[pazar] = round(float(np.clip(en_iyi, e0 - MAX_ADIM, e0 + MAX_ADIM)), 3)
         if uz != ayar.uzman[pazar] or abs(yeni.esik[pazar] - e0) > 1e-9:

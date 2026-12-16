@@ -2,7 +2,7 @@
 
   python -m tahmin indir   --veri DATA
   python -m tahmin hafta   --veri DATA --fikstur hafta.csv [--ayarlar ayar.json] [--isabet isabet.csv] --cikti cikti/
-  python -m tahmin kalibre --tahminler sonuclar.csv [--ayarlar ayar.json] --cikti ayar.json
+  python -m tahmin kalibre --tahminler sonuclar.csv [--ayarlar ayar.json] --cikti ayar.json [--sadece-uzman]
   python -m tahmin ogren   --veri DATA --cikti ogrenme.json   (kendini yenileme; ~2 dk)
   python -m tahmin backtest --veri DATA --cikti bt/
   python -m tahmin rapor   --tahminler isabet.csv [--ayarlar ayar.json]   (en çok yanılınan 3 durum)
@@ -48,6 +48,7 @@ def main(argv=None):
     ap.add_argument("--onceki", type=Path, help="önceki denetim.json")
     ap.add_argument("--cikti", type=Path)
     ap.add_argument("--sezonlar", default=",".join(SEZONLAR))
+    ap.add_argument("--sadece-uzman", action="store_true", help="kalibre: eşiği değiştirme, sadece uzmanı yenile")
     ap.add_argument("--kontrolsuz", action="store_true", help="ogren/hafta öncesi ön kontrolü atla")
     a = ap.parse_args(argv)
 
@@ -87,7 +88,7 @@ def main(argv=None):
         print("\n".join(o["ozet"]))
     elif a.komut == "kalibre":
         sonuc = pd.read_csv(a.tahminler)
-        yeni, log = guncelle(sonuc, ayar_oku(a.ayarlar))
+        yeni, log = guncelle(sonuc, ayar_oku(a.ayarlar), esik_ayarla=not a.sadece_uzman)
         ayar_yaz(yeni, a.cikti)
         for d in log:
             print(json.dumps(asdict(d), ensure_ascii=False))

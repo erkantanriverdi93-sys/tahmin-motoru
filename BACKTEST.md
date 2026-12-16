@@ -60,3 +60,16 @@ Haftalık denetim 11.2024–12.2026 boyunca geriye dönük çalıştırıldı (h
 
 - Normal veri: Brier değişimi ±0,0003 içinde. Kalibre sistemlere dokunmuyor.
 - Yapay hata (Atlas MS 2.5 Üst +8 puan iyimser): Brier .2456 → .2428. Hata bulunup sınırlı adımlarla düzeltildi (ideal .2412).
+
+## Nabız İY payı (16.12.2026)
+
+Takımın son 8 maçtaki İY gol payı (lig payına 8 golle büzülerek) Nabız'ın İY tahminlerine gürültü ekliyordu: en emin %15'te %48 tahmin edip %43,5 tutturuyordu. Ağu 2025 – Ara 2026 testinde büzülme ağırlığı arttıkça her ölçü iyileşti; en iyisi takım payını hiç kullanmamak (lig payı):
+
+| Nabız | İY 1.5 eşikte (≥.42) | İY 2.5 eşikte (≥.18) | İY 1.5 Brier |
+|---|---|---|---|
+| Eski (ağırlık 8) | %42,0 (1012) | %17,2 (940) | .2290 |
+| Ağırlık 24 | %43,3 (869) | %18,4 (799) | .2273 |
+| Ağırlık 60 | %44,7 (796) | %19,9 (707) | .2265 |
+| Lig payı (yeni) | **%47,0 (743)** | **%21,6 (676)** | **.2260** |
+
+İY dağılımını Poisson yapmak fark yaratmadı.

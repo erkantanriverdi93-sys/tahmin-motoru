@@ -6,7 +6,9 @@ from .dagilim import ust_olasilik_nb
 
 SON_N = 8
 MIN_MAC = 5
-IY_ONCUL = 8  # İY payını lig ortalamasına çeken öncül ağırlık (gol)
+IY_DAGILIM = "nb"  # "nb" ya da "poisson": İY toplamının dağılımı
+IY_ONCUL = float("inf")  # 16.12.2026: takım İY payı gürültülü (test: İY1.5 eşikte %41,9→%47,2), lig payı kullanılır;
+# İY payını lig ortalamasına çeken öncül ağırlık (gol)
 
 
 class Nabiz:
@@ -60,11 +62,17 @@ class Nabiz:
         out["KG Var"] = float((1 - np.exp(-lam)) * (1 - np.exp(-mu)))
 
         def pay(f):
+            if IY_ONCUL == float("inf"):
+                return self.lig_iy_pay
             return (f.iy + IY_ONCUL * self.lig_iy_pay) / (f.top + IY_ONCUL)
 
         iy_ort = ort * (pay(fe) + pay(fd)) / 2
         # NB'nin binom inceltmesi yine NB'dir (aynı r)
-        out["IY 1.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 1.5)
-        out["IY 2.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 2.5)
+        if IY_DAGILIM == "poisson":
+            out["IY 1.5 Ust"] = float(1 - np.exp(-iy_ort) * (1 + iy_ort))
+            out["IY 2.5 Ust"] = float(1 - np.exp(-iy_ort) * (1 + iy_ort + iy_ort ** 2 / 2))
+        else:
+            out["IY 1.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 1.5)
+            out["IY 2.5 Ust"] = ust_olasilik_nb(iy_ort, self.r, 2.5)
         out["_xg"] = (float(lam), float(mu))
         return out

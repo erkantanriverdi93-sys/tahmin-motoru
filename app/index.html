@@ -1349,6 +1349,9 @@ function renderOzet(oz){
 }
 
 $("reload").addEventListener("click",()=>load());
+(()=>{const rl=$("reload"),tb=document.querySelector(".topbar");if(rl&&tb){const w=document.createElement("span");w.className="tr";const u=$("upd");if(u)w.appendChild(u);rl.textContent="↻";rl.setAttribute("aria-label","Yenile");w.appendChild(rl);tb.appendChild(w);}
+const mb=$("mkbar"),fl=$("filters");if(mb&&fl){const d=document.createElement("div");d.className="bltools";mb.parentNode.insertBefore(d,mb);d.appendChild(mb);d.appendChild(fl);}})();
+
 renderSlip();
 (async()=>{
   try{mcp=await claude.use("mcp")}catch(e){mcp=null}
@@ -1424,6 +1427,19 @@ button.gold,button.pri{background:#ececec;color:#0d0e10;border-color:#ececec}
 .mkc>.lh .mkimg+.mkst:empty{display:none}.mkc>.lh:has(.mkimg)::after{margin-left:10px}.mkc .league{margin:8px;border-radius:10px}.mkbos{margin:8px 12px}.t5c .t5b{padding:4px 12px 8px}.kpc .kpi{padding:8px}.kpc>.lh .csn{margin-left:auto}.kpc>.lh:has(.csn)::after{margin-left:10px}.cof{margin:6px 0}.coform{margin:0 0 8px;padding:10px}.coform .res-btns{flex-wrap:wrap}.colv{align-items:center}.colv .cor{display:flex;gap:6px;align-items:center;margin-left:auto}.colv .cor button{min-height:30px;padding:2px 10px;font-size:12.5px;white-space:nowrap}.coform .top{margin-bottom:4px}.coform select{flex:1 1 100%;min-width:0}.coform input{flex:1}.kpc .kpi .card{margin:0 0 8px}.kpc .kpi .card:last-child{margin:0}.mkbar[hidden]{display:none}.match.fvm{grid-template-columns:50px minmax(0,1fr) 40px minmax(0,1fr) 32px}.match .fsc{font-family:"Instrument Serif",serif;font-size:19px;color:var(--ink);font-weight:400;white-space:nowrap}.match.fvm .v{text-align:center}.match .t.fl .lv{font-size:11px;padding:2px 6px}.fixc{background:transparent;border:0}.fixc .league{margin:0 0 8px}
 .mkgizle{display:none!important}
 @media(max-width:420px){.days button{min-width:50px}}
+/* kolay kullanım */
+.cats{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;border-radius:0;border-top:1px solid var(--line);background:rgba(13,14,16,.96);backdrop-filter:blur(10px);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));max-width:none}
+.cats button{min-height:48px;border-radius:10px;font-size:14px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.topbar #reload{min-height:28px;padding:0 10px;font-size:15px;line-height:1;border-radius:99px;margin-left:8px}
+.topbar .tr{display:flex;align-items:center}
+.bltools{display:flex;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:wrap}.bltools .mkbar,.bltools .filters{margin:0}
+.league.mkc[data-k=guclu]{background:transparent;border:0;border-radius:0;overflow:visible}.league.mkc[data-k=guclu]>.lh{padding:4px 2px 8px;border:0}
+.league.mkc[data-k=guclu]>.league.gsub{margin:0 0 10px;border-radius:14px;background:var(--panel)}
+.mr{padding:9px 12px;gap:2px 10px}.mr .rk{font-size:18px}.mr .mt b{font-size:15px}.mr .mt span{font-size:12.5px}.mr .pp{font-size:22px}
+.kpc:has(>.kpi>p.mkbos:only-child){display:none}
+.res-btns button{min-height:30px;padding:0 9px;font-size:12.5px}
+.mr.t1::before,.mr.t2::before,.mr.t3::before{top:10px;bottom:10px}
 </style>
 </body>
 </html>

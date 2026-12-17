@@ -78,9 +78,6 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
   </nav>
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-v="bugun" data-c="mac">Bülten</button>
-    <button role="tab" aria-selected="false" data-v="sa" data-c="mac" class="tsa">Atlas</button>
-    <button role="tab" aria-selected="false" data-v="sb" data-c="mac" class="tsb">Nabız</button>
-    <button role="tab" aria-selected="false" data-v="sc" data-c="mac" class="tsc">Kıvılcım</button>
     <button role="tab" aria-selected="false" data-v="canli" data-c="canli">Skorlar</button>
     <button role="tab" aria-selected="false" data-v="cbet" data-c="canli">Canlı Bahis</button>
     <button role="tab" aria-selected="false" data-v="kupon" data-c="kupon">Kupon</button>
@@ -671,11 +668,11 @@ function renderTop5(){
   const days=[...new Set(S.week.map(r=>r[0]))].sort((a,b)=>toDate(a)-toDate(b));
   if(!S.td||(S.td!=="all"&&!days.includes(S.td)))S.td=days.includes(TODAY)?TODAY:(days[0]||"all");
   for(const box of document.querySelectorAll(".top5")){
-    const k=box.dataset.k,pool=S.week.filter(r=>(S.td==="all"||r[0]===S.td)&&!started(r));
+    const inB=!!box.closest("#matches"),k=box.dataset.k,pool=S.week.filter(r=>(inB?r[0]===S.day:(S.td==="all"||r[0]===S.td))&&!started(r));
     const cols=COLS.filter(c=>UZ[c]===k).map(c=>{const l=pool.map(r=>({r,p:pM(r,c,k)})).filter(x=>x.p>=CUT[c]&&allowed(x.r).includes(c)).sort((a,b)=>b.p-a.p).slice(0,5);return [c,l]});
-    box.innerHTML=`<div class="t5h t5-${k}"><b>${esc(MOD[k].ad)}</b><small class="t5s">${esc(COLS.filter(c=>UZ[c]===k).map(c=>LBL[c]).join(" · ")||"—")}</small></div>
-    <div class="wkbar" role="toolbar" aria-label="Gün"><button data-td="all" aria-pressed="${S.td==="all"}">7 gün</button>${days.map(d=>`<button data-td="${esc(d)}" aria-pressed="${S.td===d}">${esc(d.slice(0,5))}</button>`).join("")}</div>
-    ${cols.map(([c,l])=>`<section class="league mkc t5c" data-k="t5-${k}-${esc(c)}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(LBL[c])}</div></div><div class="t5b">${l.length?l.map((x,i)=>{const r=x.r,key=keyOf(r);return `<div class="t5r" data-key="${esc(key)}" data-m="${esc(c)}"><span class="n">${i+1}</span><span class="t"><b>${esc(r[3])} – ${esc(r[4])}</b><small>${esc(S.td==="all"?r[0].slice(0,5)+" ":"")}${esc(r[1])} · ${esc((LG.find(g=>g[0]===r[2])||[,,r[2]])[2])}</small><small class="xg">${esc(xgTxt(r,c,k))}</small></span><span class="p">${esc(pct(x.p))}</span></div>`}).join(""):`<p class="note mkbos">—</p>`}</div></section>`).join("")}`;
+    box.innerHTML=(inB?"":`<div class="t5h t5-${k}"><b>${esc(MOD[k].ad)}</b><small class="t5s">${esc(COLS.filter(c=>UZ[c]===k).map(c=>LBL[c]).join(" · ")||"—")}</small></div>
+    <div class="wkbar" role="toolbar" aria-label="Gün"><button data-td="all" aria-pressed="${S.td==="all"}">7 gün</button>${days.map(d=>`<button data-td="${esc(d)}" aria-pressed="${S.td===d}">${esc(d.slice(0,5))}</button>`).join("")}</div>`)+`
+    ${(inB?(()=>{const n=cols.reduce((t,[,l])=>t+l.length,0),ic=box.parentElement.querySelector(".lh .ico");if(ic)ic.textContent=n;return n?"":`<p class="msg mkbos">Uygun maç yok.</p>`})():"")}${(inB?cols.filter(([,l])=>l.length):cols).map(([c,l])=>`<section class="league mkc t5c" data-k="t5-${k}-${esc(c)}"><div class="lh"><span class="ico" style="background:var(--neon2)">${l.length}</span><div class="nm">${esc(LBL[c])}</div></div><div class="t5b">${l.length?l.map((x,i)=>{const r=x.r,key=keyOf(r);return `<div class="t5r" data-key="${esc(key)}" data-m="${esc(c)}"><span class="n">${i+1}</span><span class="t"><b>${esc(r[3])} – ${esc(r[4])}</b><small>${esc(S.td==="all"?r[0].slice(0,5)+" ":"")}${esc(r[1])} · ${esc((LG.find(g=>g[0]===r[2])||[,,r[2]])[2])}</small><small class="xg">${esc(xgTxt(r,c,k))}</small></span><span class="p">${esc(pct(x.p))}</span></div>`}).join(""):`<p class="note mkbos">—</p>`}</div></section>`).join("")}`;
   }
 }
 document.addEventListener("click",e=>{
@@ -863,7 +860,9 @@ function renderMatches(rows){
     return `<section class="league"><div class="lh"><span class="ico" style="background:${L[4]}">${L[3]==="eu"?GLOBE:esc(L[3])}</span><div class="nm">${L[1]?esc(L[1])+" <span>·</span> ":""}${esc(L[2])}</div></div>
     ${g.items.map(i=>{const {r,mk}=S.matches[i],fv=!!S.fav[keyOf(r)];
       return `<div class="match${mk.length?" hot":""}" data-i="${i}" tabindex="0" role="button" aria-expanded="false"><span class="t">${esc(r[1])}</span><span class="h">${esc(r[3])}</span><span class="v">v</span><span class="a">${esc(r[4])}</span><button class="star" data-star="${i}" aria-pressed="${fv}" aria-label="Takip et">${STAR}</button>${mk.length||r[5]==="Evet"?`<div class="tags">${r[5]==="Evet"?'<span class="tag pri">Öncelikli</span>':""}${mk.slice(0,3).map(m=>`<span class="tag ${ledOf(r,m)}">${esc(LBL[m])}</span>`).join("")}${mk.length>3?`<span class="tag">+${mk.length-3}</span>`:""}</div>`:""}</div><div class="det" data-i="${i}" hidden></div>`}).join("")}</section>`}).join("")+`</section>`;
-  $("matches").innerHTML=fixHtml+html;
+  /* Üç sistem: Güçlü'nün altında */
+  html+=[["b","Nabız"],["a","Atlas"],["c","Kıvılcım"]].map(([k,ad])=>`<section class="league mkc sysb" data-k="sys-${k}"><div class="lh"><span class="ico t5-${k}" style="background:var(--neon2)">0</span><div class="nm">${esc(ad)}<small class="t5s"> ${esc(COLS.filter(c=>UZ[c]===k).map(c=>LBL[c]).join(" · "))}</small></div></div><div class="top5" data-k="${k}"></div></section>`).join("");
+  $("matches").innerHTML=fixHtml+html;renderTop5();
 }
 function canliOf(r){const x=(S.canli||[]).find(x=>x[24]===r[3]&&x[25]===r[4]);return x&&x[0]!==undefined?x.slice(24):null}
 function renderFav(){
@@ -1302,7 +1301,7 @@ function renderDenetim(){
   const apply=root=>{for(const h of root.querySelectorAll(".league>.lh,#canli .card>.top")){const k=keyOf2(h);h.parentElement.classList.toggle("shut",!!shut[k]);h.setAttribute("role","button");h.setAttribute("aria-expanded",String(!shut[k]));h.tabIndex=0}};
   const tog=h=>{const k=keyOf2(h);shut[k]=!shut[k];if(!shut[k])delete shut[k];try{localStorage.setItem("shut",JSON.stringify(shut))}catch(e){}apply(h.closest("#matches,#canli,#coupons,#denetim,.top5"))};
   for(const el of [$("matches"),$("canli"),$("coupons"),$("denetim"),...document.querySelectorAll(".top5")]){if(!el)continue;
-    new MutationObserver(()=>apply(el)).observe(el,{childList:true});
+    new MutationObserver(()=>apply(el)).observe(el,{childList:true,subtree:true});
     el.addEventListener("click",e=>{const h=e.target.closest(".league>.lh,#canli .card>.top");if(h&&el.contains(h)&&!e.target.closest("button,input,a,label"))tog(h)});
     el.addEventListener("keydown",e=>{const h=e.target.closest(".league>.lh,#canli .card>.top");if(h&&(e.key==="Enter"||e.key===" ")){e.preventDefault();tog(h)}})}
 }
@@ -1489,6 +1488,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .lvall .ls{display:flex;flex-direction:column;align-items:flex-end;line-height:1.3;font-variant-numeric:tabular-nums}.lvall .lvr.on .ls b{color:var(--g3)}
 .lvd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g3);margin-right:5px;animation:lvp 1.4s infinite}@keyframes lvp{50%{opacity:.3}}
 .lvall .lvk{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}.lvall .lvk span{padding:2px 7px;border-radius:6px;border:1px solid var(--line);font-weight:600}.lvall .lvk .hi{color:var(--g3);border-color:rgba(95,211,155,.5);background:rgba(95,211,155,.1)}.lvall .lvk .md{color:var(--g2)}.lvall .lvk .lo{color:var(--mute)}
+.sysb>.top5{padding:0 0 4px}.sysb .lh .nm small{font:500 11px Inter,sans-serif;color:var(--mute);margin-left:6px}.sysb .t5c{margin:8px 10px}
 </style>
 </body>
 </html>
